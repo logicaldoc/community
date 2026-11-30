@@ -3,14 +3,17 @@ package com.logicaldoc.gui.frontend.client.search;
 import java.util.List;
 
 import com.logicaldoc.gui.common.client.DefaultAsyncCallback;
+import com.logicaldoc.gui.common.client.Menu;
 import com.logicaldoc.gui.common.client.beans.GUIDocument;
 import com.logicaldoc.gui.common.client.beans.GUIFolder;
+import com.logicaldoc.gui.common.client.beans.GUIMessage;
 import com.logicaldoc.gui.common.client.beans.GUISearchOptions;
 import com.logicaldoc.gui.common.client.controllers.DocumentController;
 import com.logicaldoc.gui.common.client.controllers.DocumentObserver;
 import com.logicaldoc.gui.common.client.controllers.FolderController;
 import com.logicaldoc.gui.common.client.controllers.FolderObserver;
 import com.logicaldoc.gui.common.client.i18n.I18N;
+import com.logicaldoc.gui.common.client.widgets.MessageLabel;
 import com.logicaldoc.gui.frontend.client.document.DocumentDetailsPanel;
 import com.logicaldoc.gui.frontend.client.document.grid.DocumentsGrid;
 import com.logicaldoc.gui.frontend.client.document.grid.DocumentsListGrid;
@@ -20,6 +23,7 @@ import com.logicaldoc.gui.frontend.client.services.DocumentService;
 import com.logicaldoc.gui.frontend.client.services.FolderService;
 import com.smartgwt.client.types.Alignment;
 import com.smartgwt.client.types.Overflow;
+import com.smartgwt.client.types.VerticalAlignment;
 import com.smartgwt.client.widgets.Canvas;
 import com.smartgwt.client.widgets.Label;
 import com.smartgwt.client.widgets.layout.HLayout;
@@ -34,344 +38,358 @@ import com.smartgwt.client.widgets.layout.VLayout;
  */
 public class SearchPanel extends HLayout implements SearchObserver, DocumentObserver, FolderObserver {
 
-	private static final String NBSP = "&nbsp;";
+    private static final String NBSP = "&nbsp;";
 
-	private static final String SELECTAHIT = "selectahit";
+    private static final String SELECTAHIT = "selectahit";
 
-	private Layout listing = new VLayout();
+    private Layout listing = new VLayout();
 
-	private Layout details = new VLayout();
+    private Layout details = new VLayout();
 
-	private HitsListPanel listingPanel;
+    private HitsListPanel listingPanel;
 
-	private Canvas detailPanel;
+    private Canvas detailPanel;
 
-	private static SearchPanel instance;
+    private static SearchPanel instance;
 
-	private VLayout body = new VLayout();
+    private VLayout body = new VLayout();
 
-	private SearchPreviewPanel previewPanel;
+    private SearchPreviewPanel previewPanel;
 
-	private boolean drawn = false;
+    private boolean drawn = false;
 
-	private SearchToolbar toolbar;
+    private SearchToolbar toolbar;
 
-	private SearchPanel() {
-		setWidth100();
-		setOverflow(Overflow.HIDDEN);
-		setShowEdges(false);
+    private SearchPanel() {
+        setWidth100();
+        setOverflow(Overflow.HIDDEN);
+        setShowEdges(false);
 
-		Search.get().addObserver(this);
-		DocumentController.get().addObserver(this);
-		FolderController.get().addObserver(this);
-	}
+        Search.get().addObserver(this);
+        DocumentController.get().addObserver(this);
+        FolderController.get().addObserver(this);
+    }
 
-	public static SearchPanel get() {
-		if (instance == null)
-			instance = new SearchPanel();
-		return instance;
-	}
+    public static SearchPanel get() {
+        if (instance == null)
+            instance = new SearchPanel();
+        return instance;
+    }
 
-	@Override
-	public void onDraw() {
-		if (drawn)
-			return;
-		drawn = true;
+    @Override
+    public void onDraw() {
+        if (drawn)
+            return;
+        drawn = true;
 
-		// Prepare the collapsable menu
-		SearchMenu searchMenu = SearchMenu.get();
-		searchMenu.setWidth(350);
-		searchMenu.setShowResizeBar(true);
+        // Prepare the collapsable menu
+        SearchMenu searchMenu = SearchMenu.get();
+        searchMenu.setWidth(350);
+        searchMenu.setShowResizeBar(true);
 
-		// Initialize the listing panel as placeholder
-		listingPanel = new HitsListPanel();
-		listing.setAlign(Alignment.CENTER);
-		listing.setHeight("51%");
-		listing.setShowResizeBar(true);
-		listing.addMember(listingPanel);
+        // Initialize the listing panel as placeholder
+        listingPanel = new HitsListPanel();
+        listing.setAlign(Alignment.CENTER);
+        listing.setHeight(Menu.enabled(Menu.DETAILS) ? "51%" : "100%");
+        listing.setShowResizeBar(true);
+        listing.addMember(listingPanel);
 
-		// Add a details panel under the listing one
-		detailPanel = new Label(NBSP + I18N.message(SELECTAHIT));
-		details.setAlign(Alignment.CENTER);
-		details.addMember(detailPanel);
+        // Add a details panel under the listing one
+        detailPanel = new Label(NBSP + I18N.message(SELECTAHIT));
+        details.setAlign(Alignment.CENTER);
+        details.addMember(detailPanel);
 
-		// The two rows: listing and details
-		VLayout listingAndDetails = new VLayout();
-		listingAndDetails.setMembers(listing, details);
-		listingAndDetails.setShowResizeBar(true);
-		listingAndDetails.setResizeBarTarget("next");
+        // The two rows: listing and details
+        VLayout listingAndDetails = new VLayout();
+        listingAndDetails.setMembers(listing, details);
+        listingAndDetails.setShowResizeBar(true);
+        listingAndDetails.setResizeBarTarget("next");
 
-		previewPanel = new SearchPreviewPanel();
-		previewPanel.addVisibilityChangedHandler(event -> {
-			if (detailPanel instanceof DocumentDetailsPanel docDetails)
-				previewPanel.setDocument(docDetails.getDocument());
-		});
+        previewPanel = new SearchPreviewPanel();
+        previewPanel.addVisibilityChangedHandler(event -> {
+            if (detailPanel instanceof DocumentDetailsPanel docDetails)
+                previewPanel.setDocument(docDetails.getDocument());
+        });
 
-		// The listing plus the preview
-		HLayout bodyPanel = new HLayout();
-		bodyPanel.setWidth100();
-		bodyPanel.setMembers(listingAndDetails, previewPanel);
+        // The listing plus the preview
+        HLayout bodyPanel = new HLayout();
+        bodyPanel.setWidth100();
+        bodyPanel.setMembers(listingAndDetails, previewPanel);
 
-		toolbar = new SearchToolbar(listingPanel);
-		body.setMembers(toolbar, bodyPanel);
+        toolbar = new SearchToolbar(listingPanel);
+        body.setMembers(toolbar, bodyPanel);
 
-		setMembers(searchMenu, body);
-	}
+        setMembers(searchMenu, body);
+    }
 
-	public void onSelectedDocumentHit(long id) {
-		if (id > 0) {
-			DocumentService.Instance.get().getById(id, new DefaultAsyncCallback<>() {
-				@Override
-				public void handleSuccess(GUIDocument result) {
-					DocumentController.get().setCurrentDocument(result);
-				}
-			});
-		} else
-			onDocumentSelected(null);
-	}
+    public void onSelectedDocumentHit(long id) {
+        if (id > 0) {
+            DocumentService.Instance.get().getById(id, new DefaultAsyncCallback<>() {
+                @Override
+                public void handleSuccess(GUIDocument result) {
+                    DocumentController.get().setCurrentDocument(result);
+                }
+            });
+        } else
+            onDocumentSelected(null);
+    }
 
-	public void onSelectedFolderHit(long id) {
-		if (id > 0) {
-			FolderService.Instance.get().getFolder(id, true, false, false, new DefaultAsyncCallback<>() {
-				@Override
-				public void handleSuccess(GUIFolder fld) {
-					if (detailPanel instanceof FolderDetailsPanel folderDetails) {
-						folderDetails.setFolder(fld);
-					} else {
-						details.removeMember(detailPanel);
-						detailPanel = new FolderDetailsPanel(fld);
-						details.addMember(detailPanel);
-					}
-				}
-			});
-		} else {
-			detailPanel = new Label(NBSP + I18N.message(SELECTAHIT));
-			details.addMember(detailPanel);
-		}
-	}
+    public void onSelectedFolderHit(long id) {
+        if (id > 0) {
+            FolderService.Instance.get().getFolder(id, true, false, false, new DefaultAsyncCallback<>() {
+                @Override
+                public void handleSuccess(GUIFolder fld) {
+                    if (detailPanel instanceof FolderDetailsPanel folderDetails) {
+                        folderDetails.setFolder(fld);
+                    } else {
+                        details.removeMembers(details.getChildren());
+                        detailPanel = new FolderDetailsPanel(fld);
+                        details.addMember(detailPanel);
+                    }
+                }
+            });
+        } else {
+            detailPanel = new Label(NBSP + I18N.message(SELECTAHIT));
+            details.addMember(detailPanel);
+        }
+    }
 
-	@Override
-	public void onSearchArrived() {
-		onSelectedDocumentHit(-1);
-		previewPanel.reset();
-		enableAll();
-	}
+    @Override
+    public void onSearchArrived() {
+        onSelectedDocumentHit(-1);
+        previewPanel.reset();
+        enableAll();
+    }
 
-	@Override
-	public void onOptionsChanged(GUISearchOptions newOptions) {
-		// Nothing to do
-	}
+    @Override
+    public void onOptionsChanged(GUISearchOptions newOptions) {
+        // Nothing to do
+    }
 
-	public boolean isMenuOpened() {
-		return SearchMenu.get().getWidth() > 2;
-	}
+    public boolean isMenuOpened() {
+        return SearchMenu.get().getWidth() > 2;
+    }
 
-	public void toggleMenu() {
-		if (SearchMenu.get().getWidth() > 2)
-			SearchMenu.get().setWidth(0);
-		else
-			SearchMenu.get().setWidth(350);
-	}
+    public void toggleMenu() {
+        if (SearchMenu.get().getWidth() > 2)
+            SearchMenu.get().setWidth(0);
+        else
+            SearchMenu.get().setWidth(350);
+    }
 
-	public DocumentsGrid getGrid() {
-		return listingPanel.getList();
-	}
+    public DocumentsGrid getGrid() {
+        return listingPanel.getList();
+    }
 
-	public DocumentsGrid getDocumentsGrid() {
-		DocumentsGrid grid = getGrid();
-		if (grid instanceof DocumentsListGrid)
-			return grid;
-		else
-			return null;
-	}
+    public DocumentsGrid getDocumentsGrid() {
+        DocumentsGrid grid = getGrid();
+        if (grid instanceof DocumentsListGrid)
+            return grid;
+        else
+            return null;
+    }
 
-	@Override
-	public void onDocumentSelected(GUIDocument document) {
-		if (!MainPanel.get().isOnSearchTab())
-			return;
+    @Override
+    public void onDocumentSelected(GUIDocument document) {
+        if (!MainPanel.get().isOnSearchTab())
+            return;
 
-		if (document == null || document.getId() < 1 || !(detailPanel instanceof DocumentDetailsPanel)) {
-			if (Boolean.TRUE.equals(details.contains(detailPanel)))
-				details.removeMember(detailPanel);
-			detailPanel.destroy();
-			if (document == null || document.getId() < 1) {
-				detailPanel = new Label(NBSP + I18N.message(SELECTAHIT));
-				details.addMember(detailPanel);
-				return;
-			}
-		}
+        if (!Menu.enabled(Menu.DETAILS)) {
+            details.removeMembers(details.getChildren());
 
-		if (detailPanel instanceof DocumentDetailsPanel docDetails) {
-			docDetails.setDocument(document);
+            MessageLabel disabled = new MessageLabel(
+                    new GUIMessage("<b>" + I18N.message("detailspaneldisabled") + "</b>", GUIMessage.PRIO_WARN), false);
+            disabled.setHeight(30);
+            disabled.setPadding(10);
+            disabled.setAlign(Alignment.CENTER);
+            disabled.setValign(VerticalAlignment.CENTER);
+            disabled.setShowEdges(false);
 
-		} else {
-			detailPanel = new DocumentDetailsPanel();
-			((DocumentDetailsPanel) detailPanel).setDocument(document);
-			details.addMember(detailPanel);
-		}
-		details.redraw();
+            details.addMember(disabled);
+        } else {
+            if (document == null || document.getId() < 1 || !(detailPanel instanceof DocumentDetailsPanel)) {
+                if (Boolean.TRUE.equals(details.contains(detailPanel)))
+                    details.removeMember(detailPanel);
+                detailPanel.destroy();
+                if (document == null || document.getId() < 1) {
+                    detailPanel = new Label(NBSP + I18N.message(SELECTAHIT));
+                    details.addMember(detailPanel);
+                    return;
+                }
+            }
 
-		previewPanel.setDocument(document);
-	}
+            if (detailPanel instanceof DocumentDetailsPanel docDetails) {
+                docDetails.setDocument(document);
+            } else {
+                detailPanel = new DocumentDetailsPanel();
+                ((DocumentDetailsPanel) detailPanel).setDocument(document);
+                details.addMember(detailPanel);
+            }
+        }
 
-	@Override
-	public void onDocumentModified(GUIDocument document) {
-		if (getGrid().getSelectedDocument() != null && getGrid().getSelectedDocument().getId() == document.getId()) {
-			previewPanel.setDocument(document);
-			onDocumentCancelEditing(document);
-		}
-	}
+        details.redraw();
 
-	public SearchPreviewPanel getPreviewPanel() {
-		return previewPanel;
-	}
+        previewPanel.setDocument(document);
+    }
 
-	@Override
-	public void onDocumentsDeleted(List<GUIDocument> documents) {
-		previewPanel.reset();
-	}
+    @Override
+    public void onDocumentModified(GUIDocument document) {
+        if (getGrid().getSelectedDocument() != null && getGrid().getSelectedDocument().getId() == document.getId()) {
+            previewPanel.setDocument(document);
+            onDocumentCancelEditing(document);
+        }
+    }
 
-	@Override
-	public void onDocumentMoved(GUIDocument document) {
-		// Nothing to do
-	}
+    public SearchPreviewPanel getPreviewPanel() {
+        return previewPanel;
+    }
 
-	@Override
-	public void onDocumentCheckedIn(GUIDocument document) {
-		onDocumentModified(document);
-	}
+    @Override
+    public void onDocumentsDeleted(List<GUIDocument> documents) {
+        previewPanel.reset();
+    }
 
-	@Override
-	public void onDocumentCheckedOut(GUIDocument document) {
-		onDocumentModified(document);
-	}
+    @Override
+    public void onDocumentMoved(GUIDocument document) {
+        // Nothing to do
+    }
 
-	@Override
-	public void onDocumentLocked(GUIDocument document) {
-		onDocumentModified(document);
-	}
+    @Override
+    public void onDocumentCheckedIn(GUIDocument document) {
+        onDocumentModified(document);
+    }
 
-	@Override
-	public void onDocumentUnlocked(GUIDocument document) {
-		onDocumentModified(document);
-	}
+    @Override
+    public void onDocumentCheckedOut(GUIDocument document) {
+        onDocumentModified(document);
+    }
 
-	@Override
-	public void onDocumentStored(GUIDocument document) {
-		// Nothing to do
-	}
+    @Override
+    public void onDocumentLocked(GUIDocument document) {
+        onDocumentModified(document);
+    }
 
-	@Override
-	public void onDocumentBeginEditing(GUIDocument document) {
-		DocumentsGrid grid = getGrid();
-		if (grid.getSelectedDocument().getId() == document.getId()) {
-			disableAll();
-		}
-	}
+    @Override
+    public void onDocumentUnlocked(GUIDocument document) {
+        onDocumentModified(document);
+    }
 
-	@Override
-	public void onDocumentCancelEditing(GUIDocument document) {
-		DocumentsGrid grid = getGrid();
-		if (grid.getSelectedDocument().getId() == document.getId()) {
-			enableAll();
-		}
-	}
+    @Override
+    public void onDocumentStored(GUIDocument document) {
+        // Nothing to do
+    }
 
-	private void enableAll() {
-		if (listingPanel != null)
-			listingPanel.enable();
-		if (toolbar != null)
-			toolbar.enable();
-		SearchMenu.get().enable();
-	}
+    @Override
+    public void onDocumentBeginEditing(GUIDocument document) {
+        DocumentsGrid grid = getGrid();
+        if (grid.getSelectedDocument().getId() == document.getId()) {
+            disableAll();
+        }
+    }
 
-	private void disableAll() {
-		if (listingPanel != null)
-			listingPanel.disable();
-		if (toolbar != null)
-			toolbar.disable();
-		SearchMenu.get().disable();
-	}
+    @Override
+    public void onDocumentCancelEditing(GUIDocument document) {
+        DocumentsGrid grid = getGrid();
+        if (grid.getSelectedDocument().getId() == document.getId()) {
+            enableAll();
+        }
+    }
 
-	@Override
-	public void destroy() {
-		DocumentController.get().removeObserver(this);
-	}
+    private void enableAll() {
+        if (listingPanel != null)
+            listingPanel.enable();
+        if (toolbar != null)
+            toolbar.enable();
+        SearchMenu.get().enable();
+    }
 
-	@Override
-	protected void onUnload() {
-		destroy();
-		super.onUnload();
-	}
+    private void disableAll() {
+        if (listingPanel != null)
+            listingPanel.disable();
+        if (toolbar != null)
+            toolbar.disable();
+        SearchMenu.get().disable();
+    }
 
-	@Override
-	protected void onDestroy() {
-		destroy();
-		super.onDestroy();
-	}
+    @Override
+    public void destroy() {
+        DocumentController.get().removeObserver(this);
+    }
 
-	public HitsListPanel getListingPanel() {
-		return listingPanel;
-	}
+    @Override
+    protected void onUnload() {
+        destroy();
+        super.onUnload();
+    }
 
-	public String getDocsGridLayout() {
-		if (listingPanel != null) {
-			if (listingPanel.getGrid() instanceof SearchHitsGrid)
-				return listingPanel.getGridLayout();
-			else
-				return null;
-		} else
-			return null;
-	}
+    @Override
+    protected void onDestroy() {
+        destroy();
+        super.onDestroy();
+    }
 
-	@Override
-	public void onFolderSelected(GUIFolder folder) {
-		// Noting to do
-	}
+    public HitsListPanel getListingPanel() {
+        return listingPanel;
+    }
 
-	@Override
-	public void onFolderChanged(GUIFolder folder) {
-		// Noting to do
-	}
+    public String getDocsGridLayout() {
+        if (listingPanel != null) {
+            if (listingPanel.getGrid() instanceof SearchHitsGrid)
+                return listingPanel.getGridLayout();
+            else
+                return null;
+        } else
+            return null;
+    }
 
-	@Override
-	public void onFolderDeleted(GUIFolder folder) {
-		// Noting to do
-	}
+    @Override
+    public void onFolderSelected(GUIFolder folder) {
+        // Noting to do
+    }
 
-	@Override
-	public void onFolderCreated(GUIFolder folder) {
-		// Noting to do
-	}
+    @Override
+    public void onFolderChanged(GUIFolder folder) {
+        // Noting to do
+    }
 
-	@Override
-	public void onFolderMoved(GUIFolder folder) {
-		// Noting to do
-	}
+    @Override
+    public void onFolderDeleted(GUIFolder folder) {
+        // Noting to do
+    }
 
-	@Override
-	public void onFolderBeginEditing(GUIFolder folder) {
-		DocumentsGrid grid = getGrid();
-		if (grid.getSelectedDocument().getId() == folder.getId()) {
-			disableAll();
-		}
-	}
+    @Override
+    public void onFolderCreated(GUIFolder folder) {
+        // Noting to do
+    }
 
-	@Override
-	public void onFolderCancelEditing(GUIFolder folder) {
-		DocumentsGrid grid = getGrid();
-		if (grid.getSelectedDocument().getId() == folder.getId()) {
-			enableAll();
-		}
-	}
-	
-	@Override
-	public boolean equals(Object other) {
-		return super.equals(other);
-	}
+    @Override
+    public void onFolderMoved(GUIFolder folder) {
+        // Noting to do
+    }
 
-	@Override
-	public int hashCode() {
-		return super.hashCode();
-	}
+    @Override
+    public void onFolderBeginEditing(GUIFolder folder) {
+        DocumentsGrid grid = getGrid();
+        if (grid.getSelectedDocument().getId() == folder.getId()) {
+            disableAll();
+        }
+    }
+
+    @Override
+    public void onFolderCancelEditing(GUIFolder folder) {
+        DocumentsGrid grid = getGrid();
+        if (grid.getSelectedDocument().getId() == folder.getId()) {
+            enableAll();
+        }
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return super.equals(other);
+    }
+
+    @Override
+    public int hashCode() {
+        return super.hashCode();
+    }
 }

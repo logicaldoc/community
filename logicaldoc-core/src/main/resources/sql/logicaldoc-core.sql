@@ -469,6 +469,10 @@ values     (1605,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0,'aliases',1500,'menu.png'
 
 insert into ld_menu
            (ld_id,ld_lastmodified,ld_creation,ld_deleted,ld_name,ld_parentid,ld_icon,ld_type,ld_tenantid,ld_recordversion,ld_position,ld_enabled)
+values     (1685,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0,'details',1500,'menu.png',1,1,1,10,1);
+
+insert into ld_menu
+           (ld_id,ld_lastmodified,ld_creation,ld_deleted,ld_name,ld_parentid,ld_icon,ld_type,ld_tenantid,ld_recordversion,ld_position,ld_enabled)
 values     (1606,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0,'calendar',1500,'menu.png',1,1,1,10,1);
 
 insert into ld_menu

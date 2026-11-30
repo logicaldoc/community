@@ -6,6 +6,7 @@ import java.util.List;
 import com.google.gwt.user.client.Timer;
 import com.logicaldoc.gui.common.client.CookiesManager;
 import com.logicaldoc.gui.common.client.DefaultAsyncCallback;
+import com.logicaldoc.gui.common.client.Menu;
 import com.logicaldoc.gui.common.client.Session;
 import com.logicaldoc.gui.common.client.beans.GUIDocument;
 import com.logicaldoc.gui.common.client.beans.GUIFolder;
@@ -98,8 +99,8 @@ public class DocumentsPanel extends HLayout implements FolderObserver, DocumentO
         // Initialize the listing panel as placeholder
         listingPanel = new Label("&nbsp;" + I18N.message("selectfolder"));
         listing.setAlign(Alignment.CENTER);
-        listing.setHeight("51%");
-        listing.setShowResizeBar(true);
+        listing.setHeight(Menu.enabled(Menu.DETAILS) ? "51%" : "100%");
+        listing.setShowResizeBar(Menu.enabled(Menu.DETAILS));
         listing.addMember(listingPanel);
 
         // Add a details panel under the listing one
