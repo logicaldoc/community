@@ -6,18 +6,14 @@ import com.logicaldoc.gui.common.client.Menu;
 import com.logicaldoc.gui.common.client.ServerValidationException;
 import com.logicaldoc.gui.common.client.beans.GUIAccessControlEntry;
 import com.logicaldoc.gui.common.client.beans.GUIFolder;
-import com.logicaldoc.gui.common.client.beans.GUIMessage;
 import com.logicaldoc.gui.common.client.controllers.FolderController;
 import com.logicaldoc.gui.common.client.controllers.FolderObserver;
 import com.logicaldoc.gui.common.client.i18n.I18N;
 import com.logicaldoc.gui.common.client.log.GuiLog;
 import com.logicaldoc.gui.common.client.widgets.EditingTabSet;
 import com.logicaldoc.gui.common.client.widgets.FeatureDisabled;
-import com.logicaldoc.gui.common.client.widgets.MessageLabel;
 import com.logicaldoc.gui.frontend.client.services.FolderService;
 import com.logicaldoc.gui.frontend.client.workflow.WorkflowTriggersPanel;
-import com.smartgwt.client.types.Alignment;
-import com.smartgwt.client.types.VerticalAlignment;
 import com.smartgwt.client.widgets.form.fields.events.ChangedEvent;
 import com.smartgwt.client.widgets.form.fields.events.ChangedHandler;
 import com.smartgwt.client.widgets.layout.HLayout;
@@ -97,19 +93,8 @@ public class FolderDetailsPanel extends VLayout implements FolderObserver {
         setWidth100();
         setMembersMargin(10);
 
-        if (!Menu.enabled(Menu.DETAILS)) {
-            MessageLabel disabled = new MessageLabel(
-                    new GUIMessage("<b>" + I18N.message("detailspaneldisabled") + "</b>", GUIMessage.PRIO_WARN), false);
-            disabled.setHeight(30);
-            disabled.setPadding(10);
-            disabled.setAlign(Alignment.CENTER);
-            disabled.setValign(VerticalAlignment.CENTER);
-            disabled.setShowEdges(false);
-
-            addMember(disabled);
-           
+        if (!Menu.enabled(Menu.DETAILS))
             return;
-        }
 
         prepareTabSet();
 
@@ -256,9 +241,9 @@ public class FolderDetailsPanel extends VLayout implements FolderObserver {
     }
 
     private void refresh() {
-        if(!Menu.enabled(Menu.DETAILS))
+        if (!Menu.enabled(Menu.DETAILS))
             return;
-            
+
         try {
             disableSave();
 

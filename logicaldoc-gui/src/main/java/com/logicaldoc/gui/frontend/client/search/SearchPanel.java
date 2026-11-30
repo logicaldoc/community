@@ -6,14 +6,12 @@ import com.logicaldoc.gui.common.client.DefaultAsyncCallback;
 import com.logicaldoc.gui.common.client.Menu;
 import com.logicaldoc.gui.common.client.beans.GUIDocument;
 import com.logicaldoc.gui.common.client.beans.GUIFolder;
-import com.logicaldoc.gui.common.client.beans.GUIMessage;
 import com.logicaldoc.gui.common.client.beans.GUISearchOptions;
 import com.logicaldoc.gui.common.client.controllers.DocumentController;
 import com.logicaldoc.gui.common.client.controllers.DocumentObserver;
 import com.logicaldoc.gui.common.client.controllers.FolderController;
 import com.logicaldoc.gui.common.client.controllers.FolderObserver;
 import com.logicaldoc.gui.common.client.i18n.I18N;
-import com.logicaldoc.gui.common.client.widgets.MessageLabel;
 import com.logicaldoc.gui.frontend.client.document.DocumentDetailsPanel;
 import com.logicaldoc.gui.frontend.client.document.grid.DocumentsGrid;
 import com.logicaldoc.gui.frontend.client.document.grid.DocumentsListGrid;
@@ -23,7 +21,6 @@ import com.logicaldoc.gui.frontend.client.services.DocumentService;
 import com.logicaldoc.gui.frontend.client.services.FolderService;
 import com.smartgwt.client.types.Alignment;
 import com.smartgwt.client.types.Overflow;
-import com.smartgwt.client.types.VerticalAlignment;
 import com.smartgwt.client.widgets.Canvas;
 import com.smartgwt.client.widgets.Label;
 import com.smartgwt.client.widgets.layout.HLayout;
@@ -91,13 +88,16 @@ public class SearchPanel extends HLayout implements SearchObserver, DocumentObse
         listingPanel = new HitsListPanel();
         listing.setAlign(Alignment.CENTER);
         listing.setHeight(Menu.enabled(Menu.DETAILS) ? "51%" : "100%");
-        listing.setShowResizeBar(true);
+        listing.setShowResizeBar(Menu.enabled(Menu.DETAILS));
         listing.addMember(listingPanel);
 
         // Add a details panel under the listing one
-        detailPanel = new Label(NBSP + I18N.message(SELECTAHIT));
         details.setAlign(Alignment.CENTER);
-        details.addMember(detailPanel);
+
+        if (Menu.enabled(Menu.DETAILS)) {
+            detailPanel = new Label(NBSP + I18N.message(SELECTAHIT));
+            details.addMember(detailPanel);
+        }
 
         // The two rows: listing and details
         VLayout listingAndDetails = new VLayout();
@@ -196,16 +196,6 @@ public class SearchPanel extends HLayout implements SearchObserver, DocumentObse
 
         if (!Menu.enabled(Menu.DETAILS)) {
             details.removeMembers(details.getChildren());
-
-            MessageLabel disabled = new MessageLabel(
-                    new GUIMessage("<b>" + I18N.message("detailspaneldisabled") + "</b>", GUIMessage.PRIO_WARN), false);
-            disabled.setHeight(30);
-            disabled.setPadding(10);
-            disabled.setAlign(Alignment.CENTER);
-            disabled.setValign(VerticalAlignment.CENTER);
-            disabled.setShowEdges(false);
-
-            details.addMember(disabled);
         } else {
             if (document == null || document.getId() < 1 || !(detailPanel instanceof DocumentDetailsPanel)) {
                 if (Boolean.TRUE.equals(details.contains(detailPanel)))

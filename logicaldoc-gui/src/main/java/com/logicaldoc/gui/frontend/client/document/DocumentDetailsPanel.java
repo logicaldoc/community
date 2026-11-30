@@ -11,20 +11,16 @@ import com.logicaldoc.gui.common.client.ServerValidationException;
 import com.logicaldoc.gui.common.client.Session;
 import com.logicaldoc.gui.common.client.beans.GUIAccessControlEntry;
 import com.logicaldoc.gui.common.client.beans.GUIDocument;
-import com.logicaldoc.gui.common.client.beans.GUIMessage;
 import com.logicaldoc.gui.common.client.controllers.DocumentController;
 import com.logicaldoc.gui.common.client.controllers.DocumentObserver;
 import com.logicaldoc.gui.common.client.i18n.I18N;
 import com.logicaldoc.gui.common.client.util.LD;
 import com.logicaldoc.gui.common.client.util.Util;
 import com.logicaldoc.gui.common.client.widgets.EditingTabSet;
-import com.logicaldoc.gui.common.client.widgets.MessageLabel;
 import com.logicaldoc.gui.frontend.client.document.note.NotesPanel;
 import com.logicaldoc.gui.frontend.client.document.signature.DigitalSignaturesPanel;
 import com.logicaldoc.gui.frontend.client.services.DocumentService;
 import com.logicaldoc.gui.frontend.client.services.FolderService;
-import com.smartgwt.client.types.Alignment;
-import com.smartgwt.client.types.VerticalAlignment;
 import com.smartgwt.client.util.SC;
 import com.smartgwt.client.widgets.Label;
 import com.smartgwt.client.widgets.form.fields.events.ChangedEvent;
@@ -317,18 +313,6 @@ public class DocumentDetailsPanel extends VLayout implements DocumentObserver {
     protected void refresh() {
         if (!Menu.enabled(Menu.DETAILS)) {
             removeMembers(getChildren());
-            if (disabled == null) {
-                disabled = new MessageLabel(
-                        new GUIMessage("<b>" + I18N.message("detailspaneldisabled") + "</b>", GUIMessage.PRIO_WARN),
-                        false);
-                disabled.setHeight(30);
-                disabled.setPadding(10);
-                disabled.setAlign(Alignment.CENTER);
-                disabled.setValign(VerticalAlignment.CENTER);
-                disabled.setShowEdges(false);
-            }
-
-            addMember(disabled);
             return;
         }
 
