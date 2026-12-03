@@ -4,7 +4,9 @@ import com.logicaldoc.gui.common.client.Session;
 import com.logicaldoc.gui.common.client.beans.GUITransition;
 import com.logicaldoc.gui.common.client.i18n.I18N;
 import com.logicaldoc.gui.common.client.util.ItemFactory;
+import com.smartgwt.client.data.AdvancedCriteria;
 import com.smartgwt.client.types.HeaderControls;
+import com.smartgwt.client.types.OperatorId;
 import com.smartgwt.client.types.TitleOrientation;
 import com.smartgwt.client.widgets.HeaderControl;
 import com.smartgwt.client.widgets.Window;
@@ -76,6 +78,7 @@ public class TransitionEditor extends Window {
 			minNoteSize.setMax(Session.get().getConfigAsInt("gui.note.maxlength"));
 		minNoteSize.setHint(I18N.message("chars").toLowerCase());
 		minNoteSize.setWrapTitle(false);
+		minNoteSize.setVisibleWhen(new AdvancedCriteria("requiresNote", OperatorId.EQUALS, true));
 
 		final DynamicForm form = new DynamicForm();
 		form.setTitleOrientation(TitleOrientation.TOP);
