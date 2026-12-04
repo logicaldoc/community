@@ -19,123 +19,128 @@ import com.smartgwt.client.widgets.Label;
  */
 class MessageBox extends Label {
 
-	private static final String ACT_END = "]act]";
+    private static final String ACT_END = "]act]";
 
-	private static final String ACT_START = "[act[";
+    private static final String ACT_START = "[act[";
 
-	private static final String ROBOT = "robot";
+    private static final String ROBOT = "robot";
 
-	private String avatarIcon;
+    private String avatarIcon;
 
-	private String role;
+    private String role;
 
-	public MessageBox(String message, String role, String avatar) {
-		setAlign(Alignment.LEFT);
-		setCanSelectText(true);
+    public MessageBox(String message, String role, String avatar) {
+        setAlign(Alignment.LEFT);
+        setCanSelectText(true);
 
-		this.role = role;
+        this.role = role;
 
-		String url = ROBOT.equals(role) ? avatar : Util.avatarUrl(Session.get().getUser().getId());
-		avatarIcon = "<img src='" + url
-				+ "' style='border: 0px; height: 32px; width: 32px; margin-right: 5px; margin-bottom: 3px' />";
+        String url = ROBOT.equals(role) ? avatar : Util.avatarUrl(Session.get().getUser().getId());
+        avatarIcon = "<img src='" + url
+                + "' style='border: 0px; height: 32px; width: 32px; margin-right: 5px; margin-bottom: 3px' />";
 
-		String color = ROBOT.equals(role) ? "white" : "MintCream";
-		setBackgroundColor(color);
-		setHeight("*");
+        String color = ROBOT.equals(role) ? "white" : "MintCream";
+        setBackgroundColor(color);
+        setHeight("*");
 
-		setContents(prepareContent(message));
-	}
+        setContents(prepareContent(message));
+    }
 
-	private String prepareContent(String message) {
-		if (!message.isEmpty()) {
-			String messageTextElementId = getID() + "_message";
+    private String prepareContent(String message) {
+        // Robot's answer still being generated: avatar and loading wheel
+        if (message == null || message.isEmpty()) {
+            if (!isRobotAnswer())
+                return "";
 
-			String copyButton = "<button onclick=\"copy(document.getElementById('" + messageTextElementId
-					+ "').innerText);\" style='width:32px'>" + AwesomeFactory.getIconHtml("paste") + "</button>";
+            return "<table border='0' width='100%'><tr><td style='width:36px; align:center; vertical-align: top;'>"
+                    + avatarIcon + "</td><td>" + AwesomeFactory.getSpinnerIconHtml("pulse", "") + "</td></tr></table>";
+        }
 
-			if (isRobotAnswer())
-				message = parseRobotAnswer(message);
+        String messageTextElementId = getID() + "_message";
 
-			return "<table border='0' width='100%'><tr><td style='width:36px; align:center; vertical-align: top;'>"
-					+ avatarIcon + (isRobotAnswer() ? copyButton : "") + "</td><td><span id='" + messageTextElementId
-					+ "'>" + message + "</span></td></tr></table>";
-		} else {
-			return "";
-		}
-	}
+        String copyButton = "<button onclick=\"copy(document.getElementById('" + messageTextElementId
+                + "').innerText);\" style='width:32px'>" + AwesomeFactory.getIconHtml("paste") + "</button>";
 
-	@Override
-	protected void onInit() {
-		super.onInit();
-		declareOpenDocument(DocumentsPanel.get());
-	}
+        if (isRobotAnswer())
+            message = parseRobotAnswer(message);
 
-	protected boolean isRobotAnswer() {
-		return ROBOT.equals(role);
-	}
+        return "<table border='0' width='100%'><tr><td style='width:36px; align:center; vertical-align: top;'>"
+                + avatarIcon + (isRobotAnswer() ? copyButton : "") + "</td><td><span id='" + messageTextElementId + "'>"
+                + message + "</span></td></tr></table>";
+    }
 
-	/**
-	 * Processes the answer looking for action tokens like
-	 * [act[<b>command</b>|<b>arg1</b>|<b>arg2</b>]act] and replace them with
-	 * proper rendering.
-	 * 
-	 * @param message The original message from the robot
-	 * 
-	 * @return The elaborated messages with command tokens expanded
-	 */
-	private String parseRobotAnswer(String message) {
-		RegExp p = RegExp.compile("\\[act\\[([^\\]]+)]act\\]", "g");
-		MatchResult result;
+    @Override
+    protected void onInit() {
+        super.onInit();
+        declareOpenDocument(DocumentsPanel.get());
+    }
 
-		while ((result = p.exec(message)) != null) {
-			if (result.getGroupCount() > 1) {
-				String fullMatch = result.getGroup(0); // whole [act[...]]act]
-				String matchContent = result.getGroup(1); // inner part
+    protected boolean isRobotAnswer() {
+        return ROBOT.equals(role);
+    }
 
-				String[] parts = matchContent.split("\\|");
-				String link = processCommand(parts);
+    /**
+     * Processes the answer looking for action tokens like
+     * [act[<b>command</b>|<b>arg1</b>|<b>arg2</b>]act] and replace them with
+     * proper rendering.
+     * 
+     * @param message The original message from the robot
+     * 
+     * @return The elaborated messages with command tokens expanded
+     */
+    private String parseRobotAnswer(String message) {
+        RegExp p = RegExp.compile("\\[act\\[([^\\]]+)]act\\]", "g");
+        MatchResult result;
 
-				message = message.replace(fullMatch, link);
-			}
-		}
-		return message;
-	}
+        while ((result = p.exec(message)) != null) {
+            if (result.getGroupCount() > 1) {
+                String fullMatch = result.getGroup(0); // whole [act[...]]act]
+                String matchContent = result.getGroup(1); // inner part
 
-	private String processCommand(String[] args) {
-		String command = args[0];
-		String link = "<a style='cursor: pointer' onclick='act" + command + "(";
-		if ("OpenDocument".equals(command) || "OpenFolder".equals(command)) {
-			link += args[1] + ");'>" + args[2] + "</a>";
-		}
-		return link;
-	}
+                String[] parts = matchContent.split("\\|");
+                String link = processCommand(parts);
 
-	public void updateMessage(String message) {
-		setContents(prepareContent(message));
-	}
+                message = message.replace(fullMatch, link);
+            }
+        }
+        return message;
+    }
 
-	@Override
-	public boolean equals(Object obj) {
-		if (obj instanceof MessageBox)
-			return super.equals(obj);
-		else
-			return false;
-	}
+    private String processCommand(String[] args) {
+        String command = args[0];
+        String link = "<a style='cursor: pointer' onclick='act" + command + "(";
+        if ("OpenDocument".equals(command) || "OpenFolder".equals(command)) {
+            link += args[1] + ");'>" + args[2] + "</a>";
+        }
+        return link;
+    }
 
-	@Override
-	public int hashCode() {
-		return super.hashCode();
-	}
+    public void updateMessage(String message) {
+        setContents(prepareContent(message));
+    }
 
-	@UnsafeNativeLong
-	public static native void declareOpenDocument(DocumentsPanel panel) /*-{
+    @Override
+    public boolean equals(Object obj) {
+        if (obj instanceof MessageBox)
+            return super.equals(obj);
+        else
+            return false;
+    }
+
+    @Override
+    public int hashCode() {
+        return super.hashCode();
+    }
+
+    @UnsafeNativeLong
+    public static native void declareOpenDocument(DocumentsPanel panel) /*-{
 		$wnd.actOpenDocument = function(docId) {
 			return panel.@com.logicaldoc.gui.frontend.client.document.DocumentsPanel::openInFolder(J)(docId);
 		};
 	}-*/;
 
-	@UnsafeNativeLong
-	public static native void declareOpenFolder(FolderNavigator navigator) /*-{
+    @UnsafeNativeLong
+    public static native void declareOpenFolder(FolderNavigator navigator) /*-{
 		$wnd.actOpenFolder = function(folderId) {
 			return navigator.@com.logicaldoc.gui.frontend.client.folder.FolderNavigator::openFolder(J)(folderId);
 		};

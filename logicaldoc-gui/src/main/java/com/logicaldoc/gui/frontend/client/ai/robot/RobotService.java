@@ -99,6 +99,16 @@ public interface RobotService extends RemoteService {
 	 */
 	public void resetAvatar(long robotId) throws ServerException;
 	
+	/**
+	 * Attaches the given documents to the conversation with an AI robot
+	 * 
+	 * @param robotId Identifier of the robot
+	 * @param docIds Identifier of the document
+	 * 
+	 * @throws ServerException error generated in the server application
+	 */
+    public void setDocuments(long robotId, List<Long> docIds) throws ServerException;
+	
 	public static class Instance {
 		private static RobotServiceAsync inst;
 

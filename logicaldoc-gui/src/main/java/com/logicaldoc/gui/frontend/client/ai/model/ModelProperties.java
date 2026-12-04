@@ -93,6 +93,18 @@ public class ModelProperties extends ModelDetailsTab {
 
     private static final String MINI_EMBEDDER = "miniembedder";
 
+    private static final String OLLAMA = "ollama";
+
+    private static final String ENDPOINT = "endpoint";
+
+    private static final String MODELSPEC = "modelspec";
+
+    private static final String TIMEOUT = "timeout";
+
+    private static final String KEEPALIVE = "keepalive";
+
+    private static final String CONTEXTSIZE = "contextsize";
+
     private DynamicForm form = new DynamicForm();
 
     private HLayout container = new HLayout();
@@ -133,6 +145,7 @@ public class ModelProperties extends ModelDetailsTab {
         boolean anyembedder = embedder || miniEmbedder;
         boolean nlp = CLASSIFIER.equals(model.getType()) || TOKENS.equals(model.getType());
         boolean yolo = YOLO.equals(model.getType());
+        boolean ollama = OLLAMA.equals(model.getType());
 
         boolean trainable = neural || embedder;
 
@@ -353,10 +366,50 @@ public class ModelProperties extends ModelDetailsTab {
         threshold.setVisible(yolo);
         threshold.setRequired(yolo);
 
-        form.setItems(id, type, name, label, features, categories, activationSelector, weightInit, loss, updater,
-                learningRate, epsilon, momentum, batch, seed, cutoff, ngramMin, ngramMax, language, vectorSize,
-                minWordFrequency, windowSize, chunkSize, minChunkSize, minChunkSizeChars, maxChunks, workers, alpha,
-                minAlpha, trainingImagesWidth, trainingImagesHeight, threshold, description);
+        TextItem endpoint = ItemFactory.newTextItem(ENDPOINT, model.getEndpoint());
+        endpoint.setHint("e.g. http://localhost:11434");
+        endpoint.setWidth(250);
+        endpoint.addChangedHandler(changedHandler);
+        endpoint.setVisible(ollama);
+        endpoint.setRequired(ollama);
+
+        TextItem modelSpec = ItemFactory.newTextItem(MODELSPEC, model.getModelSpec());
+        modelSpec.setHint("e.g. llama3.2");
+        modelSpec.addChangedHandler(changedHandler);
+        modelSpec.setVisible(ollama);
+        modelSpec.setRequired(ollama);
+
+        // How long to wait for the server (mandatory)
+        SpinnerItem timeout = ItemFactory.newSpinnerItem(TIMEOUT, model.getTimeout());
+        timeout.setHint(I18N.message("minutes").toLowerCase());
+        timeout.setMin(1);
+        timeout.setStep(1);
+        timeout.addChangedHandler(changedHandler);
+        timeout.setVisible(ollama);
+        timeout.setRequired(ollama);
+
+        // How long the model stays loaded between questions (mandatory)
+        SpinnerItem keepAlive = ItemFactory.newSpinnerItem(KEEPALIVE, model.getKeepAlive());
+        keepAlive.setHint(I18N.message("minutes").toLowerCase());
+        keepAlive.setMin(1);
+        keepAlive.setStep(5);
+        keepAlive.addChangedHandler(changedHandler);
+        keepAlive.setVisible(ollama);
+        keepAlive.setRequired(ollama);
+
+        // How many tokens the model reads; empty = Ollama's default
+        SpinnerItem contextSize = ItemFactory.newSpinnerItem(CONTEXTSIZE, model.getContextSize());
+        contextSize.setHint(I18N.message(TOKENS).toLowerCase());
+        contextSize.setMin(2048);
+        contextSize.setStep(1024);
+        contextSize.addChangedHandler(changedHandler);
+        contextSize.setVisible(ollama);
+        contextSize.setRequired(false);
+        form.setItems(id, type, name, label, endpoint, modelSpec, timeout, keepAlive, contextSize, features, categories,
+                activationSelector, weightInit, loss, updater, learningRate, epsilon, momentum, batch, seed, cutoff,
+                ngramMin, ngramMax, language, vectorSize, minWordFrequency, windowSize, chunkSize, minChunkSize,
+                minChunkSizeChars, maxChunks, workers, alpha, minAlpha, trainingImagesWidth, trainingImagesHeight,
+                threshold, description);
 
         container.setMembersMargin(3);
         container.addMember(form);
@@ -371,6 +424,17 @@ public class ModelProperties extends ModelDetailsTab {
         model.setName(form.getValueAsString(NAME));
         model.setLabel(form.getValueAsString(LABEL));
         model.setDescription(form.getValueAsString("description"));
+
+        if (OLLAMA.equals(model.getType())) {
+            model.setEndpoint(form.getValueAsString(ENDPOINT).trim());
+            model.setModelSpec(form.getValueAsString(MODELSPEC).trim());
+            model.setTimeout(Integer.parseInt(form.getValueAsString(TIMEOUT)));
+            model.setKeepAlive(Integer.parseInt(form.getValueAsString(KEEPALIVE)));
+
+            // Empty context size: use Ollama's default
+            String ctx = form.getValueAsString(CONTEXTSIZE);
+            model.setContextSize(ctx == null || ctx.trim().isEmpty() ? null : Integer.valueOf(ctx.trim()));
+        }
         model.setLanguage(form.getValueAsString(LANGUAGE));
 
         validateCategories();

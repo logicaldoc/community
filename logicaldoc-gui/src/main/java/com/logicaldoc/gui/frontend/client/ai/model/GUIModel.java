@@ -16,7 +16,7 @@ public class GUIModel implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private static final List<String> NOT_TRAINABLE_TYPES = Arrays.asList("zeroshot", "language", "yolo",
-            "miniembedder");
+            "miniembedder", "summarizer", "ollama");
 
     private long id = 0;
 
@@ -72,6 +72,16 @@ public class GUIModel implements Serializable {
     private int trainingImagesWidth = 1024;
 
     private int trainingImagesHeight = 1024;
+
+    private String endpoint = "http://localhost:11434";
+
+    private String modelSpec;
+
+    private int timeout = 5;
+
+    private int keepAlive = 30;
+
+    private Integer contextSize;    
 
     private GUITraining training = new GUITraining();
 
@@ -394,5 +404,45 @@ public class GUIModel implements Serializable {
 
     public void setThreshold(double threshold) {
         this.threshold = threshold;
+    }
+
+    public String getEndpoint() {
+        return endpoint;
+    }
+
+    public void setEndpoint(String endpoint) {
+        this.endpoint = endpoint;
+    }
+
+    public String getModelSpec() {
+        return modelSpec;
+    }
+
+    public void setModelSpec(String modelSpec) {
+        this.modelSpec = modelSpec;
+    }
+    
+    public int getTimeout() {
+        return timeout;
+    }
+
+    public void setTimeout(int timeout) {
+        this.timeout = timeout;
+    }
+    
+    public int getKeepAlive() {
+        return keepAlive;
+    }
+
+    public void setKeepAlive(int keepAlive) {
+        this.keepAlive = keepAlive;
+    }
+
+    public Integer getContextSize() {
+        return contextSize;
+    }
+
+    public void setContextSize(Integer contextSize) {
+        this.contextSize = contextSize;
     }
 }

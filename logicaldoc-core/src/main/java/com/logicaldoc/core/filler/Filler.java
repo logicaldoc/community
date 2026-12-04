@@ -361,6 +361,10 @@ public abstract class Filler extends PersistentObject {
         if (!RunLevel.current().aspectEnabled(Aspect.AUTOFILL))
             return null;
 
+        String method = getFillingMethod();
+        log.info("Filler {} ({}) is filling document {}{}", name, getClass().getSimpleName(), document,
+                method != null ? " using " + method : "");
+
         if (explication != null) {
             explication.append(EXPLICATION_TOP);
             explication.append(
@@ -460,6 +464,14 @@ public abstract class Filler extends PersistentObject {
             return transaction.getOverwrite().booleanValue();
         else
             return isOverwrite();
+    }
+
+    /**
+     * Describes the model or method used by this filler, if any. AI fillers
+     * override this to report the model.
+     */
+    protected String getFillingMethod() {
+        return null;
     }
 
     @Override
