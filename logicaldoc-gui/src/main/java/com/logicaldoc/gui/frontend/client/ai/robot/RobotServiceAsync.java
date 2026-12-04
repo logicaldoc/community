@@ -21,4 +21,6 @@ public interface RobotServiceAsync {
 	void saveAvatar(long robotId, AsyncCallback<Void> callback);
 
 	void resetAvatar(long robotId, AsyncCallback<Void> callback);
+	
+    void setDocuments(long robotId, List<Long> docIds, AsyncCallback<Void> callback);
 }
