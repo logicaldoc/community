@@ -57,15 +57,19 @@ public class Menu {
 
     public static final long RATING = 1610;
 
-    public static final long DASHBOARD_CALENDAR = 1526;
-
     public static final long SEARCH = 1510;
 
     public static final long SHARE_SEARCH = 1511;
 
     public static final long DASHBOARD = 1520;
 
-    public static final long MESSAGES = 1525;
+    public static final long DASHBOARD_MESSAGES = 1525;
+
+    public static final long DASHBOARD_CALENDAR = 1526;
+
+    public static final long DASHBOARD_USER = 1627;
+
+    public static final long DASHBOARD_TAGS = 1628;
 
     public static final long CHAT = 1527;
 

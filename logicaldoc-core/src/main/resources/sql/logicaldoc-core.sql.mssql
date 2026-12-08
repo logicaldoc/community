@@ -512,6 +512,14 @@ insert into ld_menu
            (ld_id,ld_lastmodified,ld_creation,ld_deleted,ld_name,ld_parentid,ld_icon,ld_type,ld_tenantid,ld_recordversion,ld_position,ld_enabled)
 values     (1526,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0,'calendar',1520,'menu.png',1,1,1,40,1);
 
+insert into ld_menu
+           (ld_id,ld_lastmodified,ld_creation,ld_deleted,ld_name,ld_parentid,ld_icon,ld_type,ld_tenantid,ld_recordversion,ld_position,ld_enabled)
+values     (1627,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0,'user',1520,'menu.png',1,1,1,40,1);
+
+insert into ld_menu
+           (ld_id,ld_lastmodified,ld_creation,ld_deleted,ld_name,ld_parentid,ld_icon,ld_type,ld_tenantid,ld_recordversion,ld_position,ld_enabled)
+values     (1628,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0,'tags',1520,'menu.png',1,1,1,40,1);
+
 insert into ld_menu 
            (ld_id,ld_lastmodified,ld_creation,ld_deleted,ld_name,ld_parentid,ld_icon,ld_type,ld_tenantid,ld_recordversion,ld_position,ld_enabled)
 values     (80,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0,'system',2,'system.png',1,1,1,10,1);

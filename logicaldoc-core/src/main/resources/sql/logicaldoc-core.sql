@@ -511,6 +511,14 @@ insert into ld_menu
            (ld_id,ld_lastmodified,ld_creation,ld_deleted,ld_name,ld_parentid,ld_icon,ld_type,ld_tenantid,ld_recordversion,ld_position,ld_enabled)
 values     (1526,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0,'calendar',1520,'menu.png',1,1,1,40,1);
 
+insert into ld_menu
+           (ld_id,ld_lastmodified,ld_creation,ld_deleted,ld_name,ld_parentid,ld_icon,ld_type,ld_tenantid,ld_recordversion,ld_position,ld_enabled)
+values     (1627,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0,'user',1520,'menu.png',1,1,1,40,1);
+
+insert into ld_menu
+           (ld_id,ld_lastmodified,ld_creation,ld_deleted,ld_name,ld_parentid,ld_icon,ld_type,ld_tenantid,ld_recordversion,ld_position,ld_enabled)
+values     (1628,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0,'tags',1520,'menu.png',1,1,1,40,1);
+
 insert into ld_menu 
            (ld_id,ld_lastmodified,ld_creation,ld_deleted,ld_name,ld_parentid,ld_icon,ld_type,ld_tenantid,ld_recordversion,ld_position,ld_enabled)
 values     (80,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0,'system',2,'system.png',1,1,1,10,1);
@@ -724,6 +732,10 @@ insert into ld_menu_acl(ld_menuid, ld_groupid, ld_read, ld_write) values (1526,2
 insert into ld_menu_acl(ld_menuid, ld_groupid, ld_read, ld_write) values (1526,3,1,0);
 insert into ld_menu_acl(ld_menuid, ld_groupid, ld_read, ld_write) values (1526,4,1,0);
 insert into ld_menu_acl(ld_menuid, ld_groupid, ld_read, ld_write) values (1526,-10000,1,0);
+
+insert into ld_menu_acl(ld_menuid, ld_groupid, ld_read, ld_write) select 1627,ld_id,1,0 from ld_group where ld_type=0 and not ld_name='admin';
+
+insert into ld_menu_acl(ld_menuid, ld_groupid, ld_read, ld_write) select 1628,ld_id,1,0 from ld_group where ld_type=0 and not ld_name='admin';
 
 insert into ld_menu_acl(ld_menuid, ld_groupid, ld_read, ld_write) values (1530,2,1,0);
 insert into ld_menu_acl(ld_menuid, ld_groupid, ld_read, ld_write) values (1530,3,1,0);

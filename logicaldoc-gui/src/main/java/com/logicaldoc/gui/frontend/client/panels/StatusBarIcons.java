@@ -52,7 +52,7 @@ public class StatusBarIcons extends HLayout implements ClipboardObserver, UserOb
 		addMember(lockedCounter);
 		addMember(checkoutCounter);
 
-		if (Feature.enabled(Feature.MESSAGES) && Menu.enabled(Menu.MESSAGES)) {
+		if (Feature.enabled(Feature.MESSAGES) && Menu.enabled(Menu.DASHBOARD_MESSAGES)) {
 			addMember(messagesCounter);
 		}
 
@@ -86,7 +86,7 @@ public class StatusBarIcons extends HLayout implements ClipboardObserver, UserOb
 		checkoutCounter.addClickHandler(event -> MainPanel.get().selectUserTab());
 
 		messagesCounter.addClickHandler(event -> {
-			if (Menu.enabled(Menu.MESSAGES))
+			if (Menu.enabled(Menu.DASHBOARD_MESSAGES))
 				MainPanel.get().selectMessagesTab();
 		});
 

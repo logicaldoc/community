@@ -99,7 +99,8 @@ public class DashboardPanel extends VLayout {
         readingsTab.setID(READINGREQUESTS);
         readingsTab.setPane(ReadingRequestsPanel.get());
 
-        tabSet.addTab(userTab);
+        if (Menu.enabled(Menu.DASHBOARD_USER))
+            tabSet.addTab(userTab);
 
         addTagsTab();
 
@@ -151,7 +152,7 @@ public class DashboardPanel extends VLayout {
     }
 
     private void addMessagesTab() {
-        if (Feature.visible(Feature.MESSAGES) && Menu.enabled(Menu.MESSAGES)) {
+        if (Feature.visible(Feature.MESSAGES) && Menu.enabled(Menu.DASHBOARD_MESSAGES)) {
             tabSet.addTab(messagesTab);
             if (!Feature.enabled(Feature.MESSAGES))
                 messagesTab.setPane(new FeatureDisabled());
@@ -159,7 +160,7 @@ public class DashboardPanel extends VLayout {
     }
 
     private void addTagsTab() {
-        if (Feature.visible(Feature.TAGS)) {
+        if (Feature.visible(Feature.TAGS) && Menu.enabled(Menu.DASHBOARD_TAGS)) {
             tabSet.addTab(tagsTab);
             if (!Feature.enabled(Feature.TAGS))
                 tagsTab.setPane(new TagsDashboard());
