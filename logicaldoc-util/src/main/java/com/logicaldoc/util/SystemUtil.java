@@ -103,4 +103,16 @@ public class SystemUtil {
             return "err";
         }
     }
+
+    public static String arc() {
+        return System.getProperty("os.arch").toLowerCase();
+    }
+
+    public static boolean isX64() {
+        return "amd64".equals(arc()) || "x86_64".equals(arc());
+    }
+
+    public static boolean isArc64() {
+        return "aarch64".equals(arc());
+    }
 }
