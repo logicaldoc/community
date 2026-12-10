@@ -67,6 +67,5 @@ public interface AIServiceAsync {
             Long modelId,
             Integer sentences,
             Double mmrlambda,
-            String modelSpec,
             AsyncCallback<String> callback);
 }

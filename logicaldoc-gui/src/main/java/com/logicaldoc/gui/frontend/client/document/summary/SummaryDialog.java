@@ -1,30 +1,23 @@
 package com.logicaldoc.gui.frontend.client.document.summary;
 
 import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
 
 import com.logicaldoc.gui.common.client.DefaultAsyncCallback;
 import com.logicaldoc.gui.common.client.automation.HtmlItemEditor;
 import com.logicaldoc.gui.common.client.beans.GUIAccessControlEntry;
 import com.logicaldoc.gui.common.client.beans.GUIDocument;
-import com.logicaldoc.gui.common.client.beans.GUIValue;
 import com.logicaldoc.gui.common.client.i18n.I18N;
 import com.logicaldoc.gui.common.client.util.ItemFactory;
 import com.logicaldoc.gui.common.client.util.LD;
 import com.logicaldoc.gui.frontend.client.ai.AIService;
 import com.logicaldoc.gui.frontend.client.ai.model.ModelsDS;
-import com.logicaldoc.gui.frontend.client.services.ChatGPTService;
 import com.logicaldoc.gui.frontend.client.services.DocumentService;
 import com.smartgwt.client.types.HeaderControls;
-import com.smartgwt.client.util.SC;
 import com.smartgwt.client.widgets.HTMLFlow;
 import com.smartgwt.client.widgets.Window;
 import com.smartgwt.client.widgets.form.fields.DoubleItem;
-import com.smartgwt.client.widgets.form.fields.RadioGroupItem;
 import com.smartgwt.client.widgets.form.fields.SelectItem;
 import com.smartgwt.client.widgets.form.fields.SpinnerItem;
-import com.smartgwt.client.widgets.form.fields.TextItem;
 import com.smartgwt.client.widgets.toolbar.ToolStrip;
 import com.smartgwt.client.widgets.toolbar.ToolStripButton;
 
@@ -38,13 +31,7 @@ public class SummaryDialog extends Window {
 
     private static final String MODEL = "model";
 
-    private static final String LOGICALDOC = "logicaldoc";
-
-    private RadioGroupItem engine;
-
     private SelectItem modelSelector;
-
-    private TextItem chatGPTModel;
 
     private SpinnerItem sentencesItem;
 
@@ -61,6 +48,8 @@ public class SummaryDialog extends Window {
     private GUIAccessControlEntry ace;
 
     private final boolean readOnly;
+
+    private ToolStrip toolStrip = new ToolStrip();
 
     public SummaryDialog(GUIDocument document) {
         this(document, null);
@@ -124,7 +113,6 @@ public class SummaryDialog extends Window {
     }
 
     private void initGUI() {
-        ToolStrip toolStrip = new ToolStrip();
         toolStrip.setHeight(20);
         toolStrip.setWidth100();
         toolStrip.addSpacer(2);
@@ -145,22 +133,15 @@ public class SummaryDialog extends Window {
         close.setTitle(I18N.message("close"));
         close.addClickHandler(event -> destroy());
 
-        engine = ItemFactory.newRadioGroup("engine", "engine");
-
-        HashMap<String, String> engineOptions = new HashMap<>();
-        engineOptions.put(LOGICALDOC, LOGICALDOC);
-        engineOptions.put("chatgpt", "chatgpt");
-
-        engine.setValueMap(engineOptions);
-        engine.setValue(LOGICALDOC);
-        engine.setWrap(false);
-
         modelSelector = ItemFactory.newSelectItem(MODEL);
         modelSelector.setValueField("id");
         modelSelector.setDisplayField("name");
-        modelSelector.setOptionDataSource(new ModelsDS("summarizer"));
-        modelSelector.addDataArrivedHandler(dataArrived -> modelSelector
-                .setValue(dataArrived.getData().get(dataArrived.getStartRow()).getAttributeAsString("id")));
+        modelSelector.setOptionDataSource(new ModelsDS(Arrays.asList("summarizer", "ollama")));
+        modelSelector.addDataArrivedHandler(dataArrived -> {
+            modelSelector.setValue(dataArrived.getData().get(dataArrived.getStartRow()).getAttributeAsString("id"));
+            onModelChanged();
+        });
+        modelSelector.addChangedHandler(changed -> onModelChanged());
 
         sentencesItem = ItemFactory.newSpinnerItem("sentences", 5);
         sentencesItem.setMin(5);
@@ -170,34 +151,7 @@ public class SummaryDialog extends Window {
         mmrlambdaItem = ItemFactory.newDoubleItem("mmrlambda", 0.7);
         mmrlambdaItem.setWrapTitle(false);
 
-        chatGPTModel = ItemFactory.newTextItem(MODEL, MODEL);
-        chatGPTModel.setVisible(false);
-
-        ChatGPTService.Instance.get().loadSettings(new DefaultAsyncCallback<>() {
-
-            @Override
-            public void handleSuccess(List<GUIValue> settings) {
-                String model = GUIValue.getValue(MODEL, settings);
-                chatGPTModel.setValue(model != null ? model : "gpt-4o");
-            }
-        });
-
-        engine.addChangedHandler(changed -> {
-
-            boolean logicaldocEngineSelected = LOGICALDOC.equals(changed.getValue());
-
-            modelSelector.setVisible(logicaldocEngineSelected);
-            modelSelector.setRequired(logicaldocEngineSelected);
-            sentencesItem.setVisible(logicaldocEngineSelected);
-            mmrlambdaItem.setVisible(logicaldocEngineSelected);
-            chatGPTModel.setVisible(!logicaldocEngineSelected);
-
-            toolStrip.markForRedraw();
-        });
-
-        toolStrip.addFormItem(engine);
         toolStrip.addFormItem(modelSelector);
-        toolStrip.addFormItem(chatGPTModel);
         toolStrip.addFormItem(sentencesItem);
         toolStrip.addFormItem(mmrlambdaItem);
         toolStrip.addSeparator();
@@ -216,26 +170,24 @@ public class SummaryDialog extends Window {
         addItem(html);
     }
 
+    private void onModelChanged() {
+        String selectedType = modelSelector.getSelectedRecord().getAttributeAsString("type");
+        boolean summarizerSelected = "summarizer".equals(selectedType);
+
+        sentencesItem.setVisible(summarizerSelected);
+        mmrlambdaItem.setVisible(summarizerSelected);
+
+        toolStrip.markForRedraw();
+    }
+
     private void onSummarize() {
         Integer sentences = sentencesItem.getValueAsInteger();
         Double lambda = mmrlambdaItem.getValueAsDouble();
 
         Long modelId = null;
-        String modelSpec = null;
-        if (LOGICALDOC.equals(engine.getValueAsString())) {
-            if (modelSelector.getValue() != null) {
-                modelId = Long.valueOf(modelSelector.getValueAsString());
-            } else {
-                SC.warn(I18N.message("selectamodel"));
-                return;
-            }
-
-        } else
-            modelSpec = chatGPTModel.getValueAsString();
-
         LD.contactingServer();
         AIService.Instance.get().summarize(document.getId(), document.getFileVersion(), modelId, sentences, lambda,
-                modelSpec, new DefaultAsyncCallback<>() {
+                new DefaultAsyncCallback<>() {
 
                     @Override
                     public void handleSuccess(String result) {

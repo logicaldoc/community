@@ -281,25 +281,18 @@ public interface AIService extends RemoteService {
      *
      * @param docId identifier of the document
      * @param fileVersion optional file version
-     * @param modelId identifier of the local summarizer model, or {@code null}
-     *        to use ChatGPT
+     * @param modelId identifier of the local summarizer model, or the LLM to
+     *        use
      * @param sentences optional sentences number of sentences in case of
      *        summarizer model
-     * @param mmrlambda optional MMR lambda in case of logicaldoc model
-     * @param modelSpec ChatGPT model specification (for example "gpt-5") when
-     *        using ChatGPT, otherwise {@code null}
+     * @param mmrlambda optional MMR lambda in case of summarizer model
      *
      * @return the generated summary in HTML format
      *
      * @throws ServerException an error happened in the server application
      */
-    public String summarize(
-            long docId,
-            String fileVersion,
-            Long modelId,
-            Integer sentences,
-            Double mmrlambda,
-            String modelSpec) throws ServerException;
+    public String summarize(long docId, String fileVersion, Long modelId, Integer sentences, Double mmrlambda)
+            throws ServerException;
 
     public static class Instance {
         private static AIServiceAsync inst;
