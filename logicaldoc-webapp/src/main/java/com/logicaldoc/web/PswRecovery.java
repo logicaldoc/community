@@ -75,13 +75,11 @@ public class PswRecovery extends HttpServlet {
             if (tenant == null)
                 tenant = Tenant.DEFAULT_NAME;
 
-            if (StringUtils.isEmpty(ticketId)) {
+            if (StringUtils.isEmpty(ticketId))
                 ticketId = (String) request.getAttribute(TICKET_ID);
-            }
 
-            if (StringUtils.isEmpty(ticketId)) {
+            if (StringUtils.isEmpty(ticketId))
                 ticketId = (String) session.getAttribute(TICKET_ID);
-            }
 
             log.debug("Recover password for ticket with ticketId={}", ticketId);
 
@@ -91,7 +89,7 @@ public class PswRecovery extends HttpServlet {
             if (ticket != null && ticket.getType() == Ticket.PSW_RECOVERY && ticket.getUserId() == userId) {
                 User user = UserDAO.get().findById(userId, true);
                 if (ticket.isTicketExpired()) {
-                    response.getWriter().println("Request has exprired");
+                    response.getWriter().println("Password reset request has exprired");
                     return;
                 } else if (user != null) {
                     ticket.setCount(ticket.getCount() + 1);
@@ -99,12 +97,11 @@ public class PswRecovery extends HttpServlet {
                     ticketDao.store(ticket);
                     resetPasswordAndNotify(request, response, tenant, user);
                 }
-            }
+            } else
+                throw new SecurityException("Password reset ticket unexisting or bound to a different user");
         } catch (Exception e) {
-
             log.error(e.getMessage(), e);
-
-            writeResponse(response, "Request not correctly processed");
+            writeResponse(response, "Error");
         }
     }
 
