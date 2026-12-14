@@ -667,7 +667,7 @@ public class HibernateDocumentDAO extends HibernatePersistentObjectDAO<Document>
         StringBuilder query = new StringBuilder("SELECT ld_count, ld_tag from ld_uniquetag where 1 = 1 ");
         if (StringUtils.isNotEmpty(firstLetter)) {
             query.append(" and lower(ld_tag) like :tagLike ");
-            params.put("tagLike", "%s%%".formatted(firstLetter.toLowerCase()));
+            params.put("tagLike", "%s%%".formatted(firstLetter.substring(0,1).toLowerCase()));
         }
 
         if (tenantId != null)
