@@ -230,7 +230,7 @@ public class SoapDocumentService extends AbstractService implements DocumentServ
         DocumentDAO docDao = DocumentDAO.get();
         Document doc = docDao.findById(docId);
         checkUnlocked(user, doc);
-        checkFolderPermission(Permission.DELETE, user, doc.getFolder().getId());
+        checkDocumentPermission(Permission.DELETE, user, docId);
         checkPublished(user, doc);
 
         // Create the document history event
