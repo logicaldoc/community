@@ -200,7 +200,7 @@ public class UploadServlet extends HttpServlet implements SessionListener {
      */
     public static void cleanUploads(String sid) {
         if (StringUtils.isBlank(sid)) {
-            log.warn("Empty SID, cannot identify the upload folder to clear");
+            log.debug("Empty SID, cannot identify the upload folder to clear");
             return;
         }
 
