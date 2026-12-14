@@ -11,6 +11,7 @@ import com.logicaldoc.gui.common.client.util.ItemFactory;
 import com.logicaldoc.gui.common.client.util.Util;
 import com.smartgwt.client.data.AdvancedCriteria;
 import com.smartgwt.client.data.Criterion;
+import com.smartgwt.client.types.AutoComplete;
 import com.smartgwt.client.types.AutoFitWidthApproach;
 import com.smartgwt.client.types.OperatorId;
 import com.smartgwt.client.types.SelectionStyle;
@@ -19,6 +20,7 @@ import com.smartgwt.client.widgets.IButton;
 import com.smartgwt.client.widgets.form.DynamicForm;
 import com.smartgwt.client.widgets.form.fields.DoubleItem;
 import com.smartgwt.client.widgets.form.fields.MultiComboBoxItem;
+import com.smartgwt.client.widgets.form.fields.PasswordItem;
 import com.smartgwt.client.widgets.form.fields.SelectItem;
 import com.smartgwt.client.widgets.form.fields.SpinnerItem;
 import com.smartgwt.client.widgets.form.fields.StaticTextItem;
@@ -105,6 +107,10 @@ public class ModelProperties extends ModelDetailsTab {
 
     private static final String CONTEXTSIZE = "contextsize";
 
+    private static final String CHATGPT = "chatgpt";
+
+    private static final String APIKEY = "apikey";
+
     private DynamicForm form = new DynamicForm();
 
     private HLayout container = new HLayout();
@@ -146,6 +152,9 @@ public class ModelProperties extends ModelDetailsTab {
         boolean nlp = CLASSIFIER.equals(model.getType()) || TOKENS.equals(model.getType());
         boolean yolo = YOLO.equals(model.getType());
         boolean ollama = OLLAMA.equals(model.getType());
+        boolean chatgpt = CHATGPT.equals(model.getType());
+
+        boolean llm = ollama || chatgpt;
 
         boolean trainable = neural || embedder;
 
@@ -366,18 +375,20 @@ public class ModelProperties extends ModelDetailsTab {
         threshold.setVisible(yolo);
         threshold.setRequired(yolo);
 
-        TextItem endpoint = ItemFactory.newTextItem(ENDPOINT, model.getEndpoint());
-        endpoint.setHint("e.g. http://localhost:11434");
+        String defaultEndpoint = chatgpt ? "https://api.openai.com/v1" : "http://localhost:11434";
+        TextItem endpoint = ItemFactory.newTextItem(ENDPOINT,
+                model.getEndpoint() != null ? model.getEndpoint() : defaultEndpoint);
+        endpoint.setHint("e.g. " + defaultEndpoint);
         endpoint.setWidth(250);
         endpoint.addChangedHandler(changedHandler);
-        endpoint.setVisible(ollama);
-        endpoint.setRequired(ollama);
+        endpoint.setVisible(llm);
+        endpoint.setRequired(llm);
 
         TextItem modelSpec = ItemFactory.newTextItem(MODELSPEC, model.getModelSpec());
-        modelSpec.setHint("e.g. llama3.2");
+        modelSpec.setHint(chatgpt ? "e.g. gpt-4o" : "e.g. llama3.2");
         modelSpec.addChangedHandler(changedHandler);
-        modelSpec.setVisible(ollama);
-        modelSpec.setRequired(ollama);
+        modelSpec.setVisible(llm);
+        modelSpec.setRequired(llm);
 
         // How long to wait for the server (mandatory)
         SpinnerItem timeout = ItemFactory.newSpinnerItem(TIMEOUT, model.getTimeout());
@@ -385,8 +396,8 @@ public class ModelProperties extends ModelDetailsTab {
         timeout.setMin(1);
         timeout.setStep(1);
         timeout.addChangedHandler(changedHandler);
-        timeout.setVisible(ollama);
-        timeout.setRequired(ollama);
+        timeout.setVisible(llm);
+        timeout.setRequired(llm);
 
         // How long the model stays loaded between questions (mandatory)
         SpinnerItem keepAlive = ItemFactory.newSpinnerItem(KEEPALIVE, model.getKeepAlive());
@@ -405,9 +416,22 @@ public class ModelProperties extends ModelDetailsTab {
         contextSize.addChangedHandler(changedHandler);
         contextSize.setVisible(ollama);
         contextSize.setRequired(false);
-        form.setItems(id, type, name, label, endpoint, modelSpec, timeout, keepAlive, contextSize, features, categories,
-                activationSelector, weightInit, loss, updater, learningRate, epsilon, momentum, batch, seed, cutoff,
-                ngramMin, ngramMax, language, vectorSize, minWordFrequency, windowSize, chunkSize, minChunkSize,
+
+        /*
+         * The stored key is never shown: the field is always empty, and an
+         * empty field keeps the current key
+         */
+        PasswordItem apiKey = new PasswordItem(APIKEY, I18N.message(APIKEY));
+        apiKey.setWidth(250);
+        apiKey.setHint(model.isApiKeySet() ? I18N.message("apikeyset") : null);
+        apiKey.addChangedHandler(changedHandler);
+        apiKey.setAutoComplete(AutoComplete.NONE);
+        apiKey.setVisible(chatgpt);
+        apiKey.setRequired(chatgpt && !model.isApiKeySet());
+
+        form.setItems(id, type, name, label, endpoint, modelSpec, timeout, keepAlive, contextSize, apiKey, features,
+                categories, activationSelector, weightInit, loss, updater, learningRate, epsilon, momentum, batch, seed,
+                cutoff, ngramMin, ngramMax, language, vectorSize, minWordFrequency, windowSize, chunkSize, minChunkSize,
                 minChunkSizeChars, maxChunks, workers, alpha, minAlpha, trainingImagesWidth, trainingImagesHeight,
                 threshold, description);
 
@@ -425,16 +449,26 @@ public class ModelProperties extends ModelDetailsTab {
         model.setLabel(form.getValueAsString(LABEL));
         model.setDescription(form.getValueAsString("description"));
 
-        if (OLLAMA.equals(model.getType())) {
+        if (OLLAMA.equals(model.getType()) || CHATGPT.equals(model.getType())) {
             model.setEndpoint(form.getValueAsString(ENDPOINT).trim());
             model.setModelSpec(form.getValueAsString(MODELSPEC).trim());
             model.setTimeout(Integer.parseInt(form.getValueAsString(TIMEOUT)));
+        }
+
+        if (OLLAMA.equals(model.getType())) {
             model.setKeepAlive(Integer.parseInt(form.getValueAsString(KEEPALIVE)));
 
             // Empty context size: use Ollama's default
             String ctx = form.getValueAsString(CONTEXTSIZE);
             model.setContextSize(ctx == null || ctx.trim().isEmpty() ? null : Integer.valueOf(ctx.trim()));
         }
+
+        if (CHATGPT.equals(model.getType())) {
+            // Empty: keep the stored key (the server ignores a null apiKey)
+            String key = form.getValueAsString(APIKEY);
+            model.setApiKey(key == null || key.trim().isEmpty() ? null : key.trim());
+        }
+
         model.setLanguage(form.getValueAsString(LANGUAGE));
 
         validateCategories();

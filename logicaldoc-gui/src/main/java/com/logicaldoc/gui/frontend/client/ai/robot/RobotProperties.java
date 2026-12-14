@@ -1,6 +1,8 @@
 package com.logicaldoc.gui.frontend.client.ai.robot;
 
+import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.List;
 
 import com.logicaldoc.gui.common.client.DefaultAsyncCallback;
 import com.logicaldoc.gui.common.client.Session;
@@ -54,6 +56,9 @@ public class RobotProperties extends RobotDetailsTab {
     private static final String TYPE = "type";
 
     private static final String MODEL = "model";
+
+    // Model types that can answer an LLM robot
+    private static final List<String> LLM_TYPES = Arrays.asList("ollama", "chatgpt");
 
     // The answers only apply to procedural robots
     private SectionStack answersStack;
@@ -154,7 +159,7 @@ public class RobotProperties extends RobotDetailsTab {
         model.setRequired(true);
         model.setStartRow(true);
         model.setMultipleAppearance(MultipleAppearance.PICKLIST);
-        model.setOptionDataSource(new ModelsDS("ollama"));
+        model.setOptionDataSource(new ModelsDS(LLM_TYPES));
         if (robot.getModelId() != 0L)
             model.setValue(robot.getModelId());
         model.addChangedHandler(changedHandler);
