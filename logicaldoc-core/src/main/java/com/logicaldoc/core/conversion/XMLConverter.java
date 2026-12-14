@@ -172,7 +172,7 @@ public class XMLConverter extends AbstractFormatConverter {
 
             // Block all external URI resolution from XSLT (document(), imports,
             // etc.)
-            factory.setURIResolver((href, base) -> {
+            factory.setURIResolver((href, _) -> {
                 throw new TransformerException("External URI resolution forbidden: %s".formatted(href));
             });
 
