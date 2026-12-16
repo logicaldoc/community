@@ -681,27 +681,33 @@ public class MainMenu extends ToolStrip implements FolderObserver, DocumentObser
         menu.setShadowDepth(3);
 
         MenuItem manuals = new MenuItem(I18N.message("manuals"));
-        manuals.addClickHandler((MenuItemClickEvent event) -> Window.open(
-                Session.get().getInfo().getBranding().getHelp() + "?lang=" + I18N.getLocale(), BLANK, WINDOW_SETTNGS));
+        manuals.addClickHandler(click -> {
+            String manLang = "en";
+            if (I18N.getLocale().startsWith("it"))
+                manLang = "it";
+            else if (I18N.getLocale().startsWith("es"))
+                manLang = "es";
+            Window.open(Session.get().getInfo().getBranding().getHelp() + "?lang=" + manLang, BLANK, WINDOW_SETTNGS);
+        });
         menu.addItem(manuals);
 
         MenuItem bugReport = new MenuItem(I18N.message("bug.report"));
-        bugReport.addClickHandler((MenuItemClickEvent event) -> Window
-                .open(Session.get().getInfo().getBranding().getBugs(), BLANK, WINDOW_SETTNGS));
+        bugReport.addClickHandler(
+                lick -> Window.open(Session.get().getInfo().getBranding().getBugs(), BLANK, WINDOW_SETTNGS));
         if (Session.get().getInfo().getBranding().getBugs() != null
                 && !"-".equals(Session.get().getInfo().getBranding().getBugs())
                 && Feature.enabled(Feature.TECHNICAL_SUPPORT))
             menu.addItem(bugReport);
 
         MenuItem forum = new MenuItem(I18N.message("forum"));
-        forum.addClickHandler((MenuItemClickEvent event) -> Window
-                .open(Session.get().getInfo().getBranding().getForum(), BLANK, WINDOW_SETTNGS));
+        forum.addClickHandler(
+                click -> Window.open(Session.get().getInfo().getBranding().getForum(), BLANK, WINDOW_SETTNGS));
         if (Session.get().getInfo().getBranding().getForum() != null
                 && !"-".equals(Session.get().getInfo().getBranding().getForum()))
             menu.addItem(forum);
 
         MenuItem about = new MenuItem(I18N.message("about") + " " + Session.get().getInfo().getBranding().getProduct());
-        about.addClickHandler(event -> new AboutDialog().show());
+        about.addClickHandler(click -> new AboutDialog().show());
         menu.addItem(about);
         return menu;
     }
