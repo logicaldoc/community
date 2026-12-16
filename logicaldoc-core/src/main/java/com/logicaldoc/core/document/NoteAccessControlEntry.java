@@ -114,6 +114,18 @@ public class NoteAccessControlEntry extends AccessControlEntry {
     public boolean isWrite() {
         return ace.isWrite();
     }
+    
+    @Override
+    public void setRead(boolean read) {
+        super.setRead(read);
+        ace.setRead(read);
+    }
+
+    @Override
+    public void setWrite(boolean write) {
+        super.setWrite(write);
+        ace.setWrite(write);
+    }
 
     @Override
     public Set<Permission> grantedPermissions() {
