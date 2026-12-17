@@ -21,6 +21,8 @@
    <bean id="store" class="${store}" />
       
    <bean id="searchEngine" class="${searchengine}" />
+   
+   <bean id="documentLockManager" class="${document.lockmanager:com.logicaldoc.core.document.lock.LocalDocumentLockManager}" />
       
    <bean id="EMailSender" class="com.logicaldoc.core.communication.EMailSender" lazy-init="default">
       <property name="protocol" value="${default.smtp.protocol}" />

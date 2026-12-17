@@ -96,12 +96,11 @@ public class StampDialog extends StickyWindow {
 
 	static void applyStamp(GUIStamp stamp, Boolean visualPositioningFlag, Window popup, List<GUIDocument> documents) {
 		if (Boolean.TRUE.equals(visualPositioningFlag)) {
-			VisualPositioningStampDialog dialog = new VisualPositioningStampDialog(documents, stamp);
-			dialog.show();
+			new VisualPositioningStampDialog(documents, stamp).show();
 			popup.destroy();
 		} else {
-			LD.contactingServer();
-
+		    LD.contactingServer();
+		    popup.destroy();
 			StampService.Instance.get().applyStamp(documents.stream().map(d -> d.getId()).collect(Collectors.toList()),
 					stamp, new DefaultAsyncCallback<>() {
 
@@ -116,7 +115,6 @@ public class StampDialog extends StickyWindow {
 									}
 								});
 							}
-							popup.destroy();
 						}
 					});
 		}

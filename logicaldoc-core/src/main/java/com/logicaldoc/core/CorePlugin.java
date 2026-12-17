@@ -58,7 +58,7 @@ public class CorePlugin extends LogicalDOCPlugin {
         File dest = new File(getPluginPath());
         dest = dest.getParentFile().getParentFile().getParentFile();
         dest = new File("%s/frontend/sc/skins/Tahoe/images/FileIcons".formatted(dest.getAbsolutePath()));
-        File[] icons = dest.listFiles((File dir, String name) -> name.endsWith(".svg"));
+        File[] icons = dest.listFiles((_, name) -> name.endsWith(".svg"));
         if (icons != null)
             for (File icon : icons)
                 IconSelector.getAvailableIcons().add(FilenameUtils.getBaseName(icon.getName().toLowerCase()));

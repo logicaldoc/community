@@ -34,6 +34,8 @@ create table ld_document_acl (ld_docid bigint not null, ld_groupid bigint not nu
                              ld_workflow int not null, ld_download int not null, ld_calendar int not null, ld_subscription int not null, 
                              ld_print int not null, ld_password int not null, ld_move int not null, ld_email int not null, 
                              ld_automation int not null, ld_readingreq int not null, ld_revision int not null, primary key (ld_docid, ld_groupid));                              
+create table ld_document_lock (ld_docid bigint not null, ld_owner varchar(100) not null, ld_expires bigint default 0 not null , ld_fence bigint default 0 not null,
+                               primary key(ld_docid));
 create table ld_generic (ld_id bigint not null, ld_lastmodified timestamp not null, ld_creation timestamp not null, ld_recordversion bigint not null, 
                          ld_deleted int not null, ld_tenantid bigint not null, ld_type varchar(255) not null, 
                          ld_subtype varchar(255) not null, ld_qualifier bigint null, ld_string1 varchar(4000), 

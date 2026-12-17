@@ -36,7 +36,9 @@ create table ld_document_acl (ld_docid number(19,0) not null, ld_groupid number(
                              ld_rename int not null, ld_sign int not null, ld_preview int not null,  ld_customid int not null,  
                              ld_archive int not null, ld_workflow int not null, ld_download int not null, ld_calendar int not null,
                              ld_subscription int not null, ld_print int not null, ld_password int not null, ld_move int not null,  
-                             ld_email int not null, ld_automation int not null, ld_readingreq int not null, ld_revision int not null, primary key (ld_docid, ld_groupid));                              
+                             ld_email int not null, ld_automation int not null, ld_readingreq int not null, ld_revision int not null, primary key (ld_docid, ld_groupid));
+create table ld_document_lock (ld_docid number(19,0) not null, ld_owner varchar(100) not null, ld_expires number(19,0) default 0 not null, ld_fence number(19,0) default 0 not null,
+                               primary key(ld_docid));                                                        
 create table ld_generic (ld_id number(19,0) not null, ld_lastmodified timestamp not null, ld_creation timestamp not null, ld_recordversion number(19,0) not null, 
                          ld_deleted int not null, ld_tenantid number(19,0) not null, ld_type varchar(255) not null, 
                          ld_subtype varchar(255) not null, ld_qualifier number(19,0) null, ld_string1 varchar(4000), 
