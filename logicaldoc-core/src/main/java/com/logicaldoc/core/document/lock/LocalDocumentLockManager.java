@@ -2,6 +2,7 @@ package com.logicaldoc.core.document.lock;
 
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
 import com.logicaldoc.util.spring.Context;
@@ -86,9 +87,14 @@ public class LocalDocumentLockManager extends AbstractDocumentLockManager {
     protected <E extends Exception> void executeInternal(long docId, ThrowingRunnable<E> task) throws E {
         ReentrantLock lock = locks.computeIfAbsent(docId, _ -> new ReentrantLock());
 
-        lock.lock();
         try {
+            if (!lock.tryLock(wait, TimeUnit.MILLISECONDS))
+                throw new IllegalStateException("Cannot acquire lock within %d milliseconds".formatted(wait));
+            
             task.run();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while waiting for lock", e);
         } finally {
             lock.unlock();
 

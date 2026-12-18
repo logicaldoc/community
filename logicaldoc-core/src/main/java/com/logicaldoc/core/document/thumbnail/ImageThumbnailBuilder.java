@@ -59,7 +59,7 @@ public class ImageThumbnailBuilder extends AbstractThumbnailBuilder {
                 FileUtils.copyFile(test, dest);
 
                 // And delete all other pages
-                String[] pages = dest.getParentFile().list((dir, name) -> name.startsWith("%s-".formatted(basename))
+                String[] pages = dest.getParentFile().list((_, name) -> name.startsWith("%s-".formatted(basename))
                         && name.endsWith(".%s".formatted(outExt)));
                 for (String page : pages) {
                     FileUtils.deleteQuietly(new File(page));

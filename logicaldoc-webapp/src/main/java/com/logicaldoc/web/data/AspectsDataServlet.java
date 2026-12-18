@@ -2,7 +2,6 @@ package com.logicaldoc.web.data;
 
 import java.io.IOException;
 import java.io.PrintWriter;
-import java.util.List;
 import java.util.Locale;
 
 import com.logicaldoc.core.PersistenceException;
@@ -31,13 +30,11 @@ public class AspectsDataServlet extends AbstractDataServlet {
             Integer max,
             Locale locale) throws PersistenceException, IOException {
 
-        List<String> aspects = RunLevel.getAspects();
         PrintWriter writer = response.getWriter();
         writer.write("<list>");
-        for (String aspectKey : aspects) {
-            Aspect aspect = Aspect.fromKey(aspectKey);
+        for (Aspect aspect : Aspect.values()) {
             writer.print("<aspect>");
-            writer.print(String.format("<id>%s</id>", aspectKey));
+            writer.print(String.format("<id>%s</id>", aspect.key()));
             writer.print(String.format("<default>%b</default>", RunLevel.DEFAULT.aspectEnabled(aspect)));
             writer.print(String.format("<bulkload>%b</bulkload>", RunLevel.BULKLOAD.aspectEnabled(aspect)));
             writer.print(String.format("<devel>%b</devel>", RunLevel.DEVEL.aspectEnabled(aspect)));

@@ -23,6 +23,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 
 import com.logicaldoc.core.document.lock.LocalDocumentLockManager.ThrowingRunnable;
 
+import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 
 /**
@@ -60,8 +61,8 @@ import jakarta.annotation.PreDestroy;
  * exclusion if an operation continues executing after losing its lease.
  * Applications requiring stronger consistency must enforce fencing tokens at
  * the document storage or modification layer.
- *
  * <p>
+ *
  * This class is thread-safe and intended to be used as a singleton shared by
  * all document-processing components within an application node.
  *
@@ -69,19 +70,27 @@ import jakarta.annotation.PreDestroy;
  * 
  * @author Marco Meschieri - LogicalDOC
  * @since 9.3.2
- *
  */
 public class DistributedDocumentLockManager extends AbstractDocumentLockManager {
 
     private static final Logger log = LoggerFactory.getLogger(DistributedDocumentLockManager.class);
 
-    private static final long LEASE_MS = 120_000L;
+    /**
+     * The duration, in milliseconds, for which a document lock remains valid
+     * without renewal
+     */
+    private long lease = 120_000L;
 
-    private static final long RENEW_MS = 20_000L;
+    /**
+     * The interval between automatic renewals of an acquired document lock
+     */
+    private long renew = 20_000L;
 
-    private static final long WAIT_MS = 180_000L;
-
-    private static final long RETRY_MS = 250L;
+    /**
+     * The interval, in milliseconds, between consecutive attempts to acquire a
+     * lock
+     */
+    private long retry = 250L;
 
     @Autowired
     @Qualifier("dataSource")
@@ -95,16 +104,37 @@ public class DistributedDocumentLockManager extends AbstractDocumentLockManager 
 
     private final ThreadLocal<Map<Long, HeldLock>> heldLocks = ThreadLocal.withInitial(HashMap::new);
 
-    private static class HeldLock {
+    @PostConstruct
+    @Override
+    public void init() {
+        super.init();
+        lease = getLong("lease", 120_000L);
+        renew = getLong("renew", 20_000L);
+        retry = getLong("retry", 250L);
+    }
 
+    /**
+     * A lock held by a thread
+     * 
+     * @author Marco Meschieri - LogicalDOC
+     * @since 9.3.2
+     */
+    private static class HeldLock {
+        // Identifier of the document
         final long docId;
 
+        // Identifier of the thread holding the lock
         final String owner;
 
+        // A counter that increases each time a new owner acquires the lock
         final long fence;
 
+        // indicates whether the current thread has lost ownership of the
+        // distributed lock
         volatile boolean lost;
 
+        // the scheduled background task responsible for periodically extending
+        // the lock's expiration time
         ScheduledFuture<?> renewal;
 
         HeldLock(long docId, String owner, long fence) {
@@ -112,10 +142,6 @@ public class DistributedDocumentLockManager extends AbstractDocumentLockManager 
             this.owner = owner;
             this.fence = fence;
         }
-    }
-
-    public DistributedDocumentLockManager(DataSource dataSource) {
-        this.dataSource = Objects.requireNonNull(dataSource);
     }
 
     /**
@@ -205,7 +231,7 @@ public class DistributedDocumentLockManager extends AbstractDocumentLockManager 
     private HeldLock acquire(long docId) throws LockException {
         String owner = UUID.randomUUID().toString();
 
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(wait);
 
         while (true) {
             try {
@@ -213,20 +239,18 @@ public class DistributedDocumentLockManager extends AbstractDocumentLockManager 
 
                 if (fence >= 0)
                     return new HeldLock(docId, owner, fence);
-
             } catch (SQLException e) {
-                throw new LockException("Unable to acquire document lock " + docId, e);
+                throw new LockException("Unable to acquire document lock %d".formatted(docId), e);
             }
 
             if (System.nanoTime() >= deadline)
-                throw new LockException("Timeout acquiring document lock " + docId);
+                throw new LockException("Timeout acquiring document lock %d".formatted(docId));
 
             try {
-                Thread.sleep(RETRY_MS);
+                Thread.sleep(retry);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-
-                throw new LockException("Interrupted while waiting for document lock " + docId, e);
+                throw new LockException("Interrupted while waiting for document lock %d".formatted(docId), e);
             }
         }
     }
@@ -234,11 +258,11 @@ public class DistributedDocumentLockManager extends AbstractDocumentLockManager 
     private long tryAcquire(long docId, String owner) throws SQLException {
         try (Connection connection = openConnection()) {
             long now = databaseTime(connection);
-            long expires = now + LEASE_MS;
+            long expires = now + lease;
 
             // First try taking over an expired or released lock
             try (PreparedStatement stmt = connection.prepareStatement("""
-                                                                      UPDATE ld_doclock
+                                                                      UPDATE ld_document_lock
                                                                       SET ld_owner = ?,
                                                                           ld_expires = ?,
                                                                           ld_fence = ld_fence + 1
@@ -257,7 +281,7 @@ public class DistributedDocumentLockManager extends AbstractDocumentLockManager 
 
             // No expired row was updated. Try creating it.
             try (PreparedStatement stmt = connection.prepareStatement("""
-                                                                      INSERT INTO ld_doclock
+                                                                      INSERT INTO ld_document_lock
                                                                           (ld_docid, ld_owner, ld_expires, ld_fence)
                                                                       VALUES (?, ?, ?, 1)
                                                                       """)) {
@@ -282,16 +306,14 @@ public class DistributedDocumentLockManager extends AbstractDocumentLockManager 
     private long readFence(Connection connection, long docId, String owner) throws SQLException {
         try (PreparedStatement stmt = connection.prepareStatement("""
                                                                   SELECT ld_fence
-                                                                  FROM ld_doclock
+                                                                  FROM ld_document_lock
                                                                   WHERE ld_docid = ?
                                                                     AND ld_owner = ?
                                                                   """)) {
 
             stmt.setLong(1, docId);
             stmt.setString(2, owner);
-
             try (ResultSet rs = stmt.executeQuery()) {
-
                 if (!rs.next())
                     throw new SQLException("Document lock ownership changed during acquisition");
 
@@ -301,7 +323,7 @@ public class DistributedDocumentLockManager extends AbstractDocumentLockManager 
     }
 
     private void startRenewal(HeldLock lock) {
-        lock.renewal = scheduler.scheduleWithFixedDelay(() -> renew(lock), RENEW_MS, RENEW_MS, TimeUnit.MILLISECONDS);
+        lock.renewal = scheduler.scheduleWithFixedDelay(() -> renew(lock), renew, renew, TimeUnit.MILLISECONDS);
     }
 
     private void renew(HeldLock lock) {
@@ -310,7 +332,7 @@ public class DistributedDocumentLockManager extends AbstractDocumentLockManager 
 
         try (Connection connection = openConnection();
                 PreparedStatement stmt = connection.prepareStatement("""
-                                                                     UPDATE ld_doclock
+                                                                     UPDATE ld_document_lock
                                                                      SET ld_expires = ?
                                                                      WHERE ld_docid = ?
                                                                        AND ld_owner = ?
@@ -319,7 +341,7 @@ public class DistributedDocumentLockManager extends AbstractDocumentLockManager 
                                                                      """)) {
 
             long now = databaseTime(connection);
-            stmt.setLong(1, now + LEASE_MS);
+            stmt.setLong(1, now + lease);
             stmt.setLong(2, lock.docId);
             stmt.setString(3, lock.owner);
             stmt.setLong(4, lock.fence);
@@ -330,11 +352,9 @@ public class DistributedDocumentLockManager extends AbstractDocumentLockManager 
                 log.warn("Lost document lock %s".formatted(lock.docId));
             }
         } catch (Exception e) {
-
             // Fail closed: an uncertain renewal must not be
             // considered proof that ownership remains valid.
             lock.lost = true;
-
             log.error("Unable to renew document lock %d".formatted(lock.docId), e);
         }
     }
@@ -346,7 +366,7 @@ public class DistributedDocumentLockManager extends AbstractDocumentLockManager 
         try (Connection connection = openConnection();
                 PreparedStatement stmt = connection.prepareStatement("""
                                                                      SELECT ld_expires
-                                                                     FROM ld_doclock
+                                                                     FROM ld_document_lock
                                                                      WHERE ld_docid = ?
                                                                        AND ld_owner = ?
                                                                        AND ld_fence = ?
@@ -375,7 +395,7 @@ public class DistributedDocumentLockManager extends AbstractDocumentLockManager 
     private void release(HeldLock lock) {
         try (Connection connection = openConnection();
                 PreparedStatement stmt = connection.prepareStatement("""
-                                                                     UPDATE ld_doclock
+                                                                     UPDATE ld_document_lock
                                                                      SET ld_owner = '',
                                                                          ld_expires = 0
                                                                      WHERE ld_docid = ?
@@ -404,12 +424,16 @@ public class DistributedDocumentLockManager extends AbstractDocumentLockManager 
             connection.setAutoCommit(true);
             return connection;
         } catch (SQLException e) {
-            try {
-                connection.close();
-            } catch (SQLException closeException) {
-                e.addSuppressed(closeException);
-            }
+            closeConnectionOnError(connection, e);
             throw e;
+        }
+    }
+
+    private void closeConnectionOnError(Connection connection, SQLException e) {
+        try {
+            connection.close();
+        } catch (SQLException closeException) {
+            e.addSuppressed(closeException);
         }
     }
 

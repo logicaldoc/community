@@ -10,6 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.logicaldoc.core.dashlet.DashletContent;
+import com.logicaldoc.core.runtime.Aspect;
 import com.logicaldoc.core.runtime.RunLevel;
 import com.logicaldoc.core.searchengine.indexer.IndexerTask;
 import com.logicaldoc.core.util.IconSelector;
@@ -69,9 +70,9 @@ public class CorePlugin extends LogicalDOCPlugin {
         try {
             // Enable the aspects in the runlevels
             ContextProperties pbean = new ContextProperties();
-            for (String aspect : RunLevel.getAspects()) {
+            for (Aspect aspect : Aspect.values()) {
                 for (RunLevel level : RunLevel.values())
-                    pbean.setProperty("aspect.%s.%s".formatted(aspect, level), "true");
+                    pbean.setProperty("aspect.%s.%s".formatted(aspect.key(), level), "true");
             }
 
             pbean.setProperty("threadpool.Email.type", DEFAULT);
