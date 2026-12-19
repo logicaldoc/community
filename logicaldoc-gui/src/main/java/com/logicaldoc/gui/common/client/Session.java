@@ -18,7 +18,7 @@ import com.logicaldoc.gui.common.client.i18n.I18N;
 import com.logicaldoc.gui.common.client.services.InfoService;
 import com.logicaldoc.gui.common.client.services.SecurityService;
 import com.logicaldoc.gui.common.client.util.Util;
-import com.logicaldoc.gui.common.client.widgets.SessionTimeout;
+import com.logicaldoc.gui.common.client.widgets.SessionClosed;
 import com.smartgwt.client.util.SC;
 
 /**
@@ -189,7 +189,7 @@ public class Session implements DocumentObserver {
         timer.cancel();
         Util.uninstallCloseWindowAlert();
         if (!isUpdating())
-            SessionTimeout.get().show();
+            SessionClosed.get().show();
     }
 
     public void addObserver(SessionObserver observer) {

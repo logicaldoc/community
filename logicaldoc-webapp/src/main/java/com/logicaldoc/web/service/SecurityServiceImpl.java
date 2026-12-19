@@ -378,6 +378,14 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
             if (notify)
                 notifyAccount(user, newPassword);
 
+            // The password has been changed: invalidate all the other active
+            // sessions of that user
+            List<String> activeSessions = SessionManager.get().getSessions().stream()
+                    .filter(s -> s.getUserId() == userId && (session == null || !s.equals(session)))
+                    .map(Session::getSid).toList();
+            for (String activeSession : activeSessions)
+                SessionManager.get().kill(activeSession);
+
             return new GUIValue("0", null);
         } catch (PasswordWeakException e) {
             log.error(e.getMessage(), e);
@@ -553,7 +561,7 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
                 guiUser.setDocuments(SequenceDAO.get().getCurrentValue("userdocs", user.getId(), user.getTenantId()));
                 guiUser.setQuotaThreshold(user.getQuotaThreshold());
                 guiUser.setTenant(getTenant(user.getTenantId()));
-                
+
                 ContextProperties config = Context.get().getConfig();
                 guiUser.setPasswordMinLenght(
                         config.getTenantInt(guiUser.getTenant().getName(), PasswordGenerator.PASSWORD_SIZE, 12));

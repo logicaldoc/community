@@ -5,7 +5,7 @@ import com.google.gwt.http.client.RequestTimeoutException;
 import com.logicaldoc.gui.common.client.InvalidSessionServerException;
 import com.logicaldoc.gui.common.client.i18n.I18N;
 import com.logicaldoc.gui.common.client.util.LD;
-import com.logicaldoc.gui.common.client.widgets.SessionTimeout;
+import com.logicaldoc.gui.common.client.widgets.SessionClosed;
 import com.smartgwt.client.util.SC;
 
 /**
@@ -44,7 +44,7 @@ public class GuiLog {
 		if (caught instanceof RequestTimeoutException) {
 			SC.warn(I18N.message("timeout"));
 		} else if (caught instanceof InvalidSessionServerException) {
-			SessionTimeout.get().show();
+			SessionClosed.get().show();
 		} else {
 			GuiLog.error(caught.getMessage(), null, caught);
 		}

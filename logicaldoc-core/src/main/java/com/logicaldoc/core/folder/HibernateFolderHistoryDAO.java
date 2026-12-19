@@ -14,7 +14,6 @@ import org.springframework.stereotype.Repository;
 
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.history.HibernateHistoryDAO;
-import com.logicaldoc.util.sql.SqlUtil;
 
 import jakarta.transaction.Transactional;
 
@@ -42,7 +41,7 @@ public class HibernateFolderHistoryDAO extends HibernateHistoryDAO<FolderHistory
 
     @Override
     public List<FolderHistory> findByFolderId(long folderId) throws PersistenceException {
-        return findByWhere("_entity.folderId = %d".formatted(folderId), "_entity.date asc", null);
+        return findByWhere("_entity.folderId = :folderId", Map.of("folderId", folderId), "_entity.date asc", null);
     }
 
     @Override
@@ -58,10 +57,12 @@ public class HibernateFolderHistoryDAO extends HibernateHistoryDAO<FolderHistory
     @Override
     public List<FolderHistory> findByUserIdAndEvent(long userId, String event) throws PersistenceException {
         StringBuilder query = new StringBuilder("_entity.userId = %d".formatted(userId));
-        if (StringUtils.isNotEmpty(event))
-            query.append(" and lower(_entity.event) like '%s'".formatted(SqlUtil.doubleQuotes(event.toLowerCase())));
-
-        return findByWhere(query.toString(), ORDER_BY_ENTITY_DATE_ASC, null);
+        Map<String, Object> params = null;
+        if (StringUtils.isNotEmpty(event)) {
+            query.append(" and lower(_entity.event) like :event");
+            params = Map.of("event", event);
+        }
+        return findByWhere(query.toString(), params, ORDER_BY_ENTITY_DATE_ASC, null);
     }
 
     @Override
@@ -95,7 +96,7 @@ public class HibernateFolderHistoryDAO extends HibernateHistoryDAO<FolderHistory
 
         Map<String, Object> params = new HashMap<>();
         params.put("folderId", folderId);
-  
+
         if (StringUtils.isNotEmpty(event)) {
             query.append(" and _entity.event = :event ");
             params.put("event", event);

@@ -112,6 +112,7 @@ public class HibernateFolderHistoryDAOTest extends AbstractCoreTestCase {
         history.setUsername("mario");
         history.setEvent(FolderEvent.CREATED);
         history.setComment("The folder has been created.");
+        history.setNotifyEvent(false);
 
         dao.store(history);
 
