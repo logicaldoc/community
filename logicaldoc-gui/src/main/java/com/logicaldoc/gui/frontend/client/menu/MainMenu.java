@@ -3,7 +3,6 @@ package com.logicaldoc.gui.frontend.client.menu;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 import com.google.gwt.core.client.GWT;
@@ -18,7 +17,6 @@ import com.logicaldoc.gui.common.client.beans.GUIDocument;
 import com.logicaldoc.gui.common.client.beans.GUIFolder;
 import com.logicaldoc.gui.common.client.beans.GUIParameter;
 import com.logicaldoc.gui.common.client.beans.GUITenant;
-import com.logicaldoc.gui.common.client.beans.GUIValue;
 import com.logicaldoc.gui.common.client.controllers.DocumentController;
 import com.logicaldoc.gui.common.client.controllers.DocumentObserver;
 import com.logicaldoc.gui.common.client.controllers.FolderController;
@@ -30,10 +28,8 @@ import com.logicaldoc.gui.common.client.util.ItemFactory;
 import com.logicaldoc.gui.common.client.util.LD;
 import com.logicaldoc.gui.common.client.util.SecurityUtil;
 import com.logicaldoc.gui.common.client.util.Util;
-import com.logicaldoc.gui.common.client.util.ValuesCallback;
 import com.logicaldoc.gui.common.client.util.WindowUtils;
 import com.logicaldoc.gui.frontend.client.ai.robot.RobotTray;
-import com.logicaldoc.gui.frontend.client.chatgpt.ChatGPTTray;
 import com.logicaldoc.gui.frontend.client.docusign.DocuSignSettings;
 import com.logicaldoc.gui.frontend.client.docusign.EnvelopeDetails;
 import com.logicaldoc.gui.frontend.client.docusign.Envelopes;
@@ -44,7 +40,6 @@ import com.logicaldoc.gui.frontend.client.google.drive.DriveMenuItem;
 import com.logicaldoc.gui.frontend.client.onlyoffice.OnlyOfficeCreate;
 import com.logicaldoc.gui.frontend.client.onlyoffice.OnlyOfficeEditor;
 import com.logicaldoc.gui.frontend.client.panels.MainPanel;
-import com.logicaldoc.gui.frontend.client.services.ChatGPTService;
 import com.logicaldoc.gui.frontend.client.services.DocuSignService;
 import com.logicaldoc.gui.frontend.client.services.DocumentService;
 import com.logicaldoc.gui.frontend.client.services.SettingService;
@@ -59,7 +54,6 @@ import com.logicaldoc.gui.frontend.client.webcontent.WebcontentEditor;
 import com.smartgwt.client.util.SC;
 import com.smartgwt.client.widgets.Img;
 import com.smartgwt.client.widgets.form.fields.SelectItem;
-import com.smartgwt.client.widgets.form.fields.TextItem;
 import com.smartgwt.client.widgets.form.fields.events.ChangedEvent;
 import com.smartgwt.client.widgets.layout.HLayout;
 import com.smartgwt.client.widgets.menu.Menu;
@@ -79,8 +73,6 @@ public class MainMenu extends ToolStrip implements FolderObserver, DocumentObser
     private static final String CREATEDOC = "createdoc";
 
     private static final String EDITDOC = "editdoc";
-
-    private static final String APIKEY = "apikey";
 
     private static final String AUTHORIZE = "authorize";
 
@@ -114,9 +106,6 @@ public class MainMenu extends ToolStrip implements FolderObserver, DocumentObser
         if (Feature.enabled(Feature.ROBOT)
                 && com.logicaldoc.gui.common.client.Menu.enabled(com.logicaldoc.gui.common.client.Menu.ROBOTS))
             trays.add(new RobotTray());
-        if (Feature.enabled(Feature.CHATGPT)
-                && com.logicaldoc.gui.common.client.Menu.enabled(com.logicaldoc.gui.common.client.Menu.CHATGPT))
-            trays.add(new ChatGPTTray());
 
         boolean banner = Session.get().getConfigAsBoolean("gui.banner");
 
@@ -339,52 +328,6 @@ public class MainMenu extends ToolStrip implements FolderObserver, DocumentObser
         return dropboxItem;
     }
 
-    private MenuItem getChatGPTMenuItem() {
-        final MenuItem settings = new MenuItem(I18N.message("settings"));
-        settings.addClickHandler(click -> ChatGPTService.Instance.get().loadSettings(new DefaultAsyncCallback<>() {
-            @Override
-            public void handleSuccess(List<GUIValue> settings) {
-                TextItem apiKey = ItemFactory.newPasswordItem(APIKEY, APIKEY, GUIValue.getValue(APIKEY, settings));
-                apiKey.setWidth(360);
-
-                TextItem model = ItemFactory.newTextItem("model", GUIValue.getValue("model", settings));
-
-                LD.askForValues(I18N.message("chatgpt"), null, Arrays.asList(apiKey, model), 400, new ValuesCallback() {
-                    @Override
-                    public void execute(Map<String, Object> values) {
-                        List<GUIValue> settings = new ArrayList<>();
-                        for (Map.Entry<String, Object> val : values.entrySet())
-                            settings.add(new GUIValue(val.getKey(), "" + val.getValue()));
-
-                        ChatGPTService.Instance.get().saveSettings(settings, new DefaultAsyncCallback<>() {
-                            @Override
-                            public void handleSuccess(Void arg0) {
-                                // Nothing to do
-                            }
-                        });
-                    }
-
-                    @Override
-                    public void execute(String value) {
-                        // Ignore
-                    }
-                });
-            }
-        })
-
-        );
-
-        Menu menu = new Menu();
-        menu.setShowShadow(true);
-        menu.setShadowDepth(3);
-        menu.setItems(settings);
-
-        MenuItem chatgptItem = new MenuItem(I18N.message("chatgpt"));
-        chatgptItem.setSubmenu(menu);
-
-        return chatgptItem;
-    }
-
     private MenuItem getShareFileMenuItem(GUIFolder folder) {
         final MenuItem exportTo = new MenuItem(I18N.message("exporttosharefile"));
         exportTo.addClickHandler((MenuItemClickEvent event) -> new ShareFileDialog(true).show());
@@ -597,7 +540,6 @@ public class MainMenu extends ToolStrip implements FolderObserver, DocumentObser
                 && com.logicaldoc.gui.common.client.Menu.enabled(com.logicaldoc.gui.common.client.Menu.OFFICE))
             menu.addItem(getOfficeMenuItem(folder, document));
         addTextAndWebContentItems(menu, document, folder);
-        addChatGPTItem(menu);
     }
 
     private void addTextAndWebContentItems(Menu menu, GUIDocument document, GUIFolder folder) {
@@ -606,12 +548,6 @@ public class MainMenu extends ToolStrip implements FolderObserver, DocumentObser
             menu.addItem(getWebContentMenuItem(folder, document));
         if (com.logicaldoc.gui.common.client.Menu.enabled(com.logicaldoc.gui.common.client.Menu.TEXTCONTENT))
             menu.addItem(getTextContentMenuItem(folder, document));
-    }
-
-    private void addChatGPTItem(Menu menu) {
-        if (Feature.enabled(Feature.CHATGPT)
-                && com.logicaldoc.gui.common.client.Menu.enabled(com.logicaldoc.gui.common.client.Menu.CHATGPT))
-            menu.addItem(getChatGPTMenuItem());
     }
 
     private void addRegistration(Menu menu, MenuItem develConsole) {

@@ -230,7 +230,7 @@ public class ModelsPanel extends VLayout {
 
         String type = selection[0].getAttributeAsString(TYPE);
 
-        boolean queryable = "summarizer".equals(type) || "ollama".equals(type)
+        boolean queryable = "summarizer".equals(type) || "ollama".equals(type) || "chatgpt".equals(type)
                 || selection[0].getAttribute(TRAINED) != null;
 
         Long selectedModelId = selection[0].getAttributeAsLong("id");
@@ -329,7 +329,7 @@ public class ModelsPanel extends VLayout {
         if (Boolean.TRUE.equals(selection[0].getAttributeAsBoolean("trainable"))) {
             contextMenu.setItems(query, new MenuItemSeparator(), train, stopTraining, evaluate, new MenuItemSeparator(),
                     clone, iimport, export, new MenuItemSeparator(), delete);
-        } else if ("ollama".equals(type)) {
+        } else if ("ollama".equals(type) || "chatgpt".equals(type)) {
             contextMenu.setItems(query, new MenuItemSeparator(), clone, new MenuItemSeparator(), delete);
         } else {
             contextMenu.setItems(query, new MenuItemSeparator(), clone, iimport, export, new MenuItemSeparator(),
@@ -346,7 +346,8 @@ public class ModelsPanel extends VLayout {
         else
             details = SELECT_MODEL;
         detailsContainer.addMember(details);
-        ((ModelDetailsPanel) details).setModel(model);
+        if (details instanceof ModelDetailsPanel panel)
+            panel.setModel(model);
     }
 
     public ListGrid getList() {

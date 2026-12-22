@@ -14,7 +14,7 @@ import java.util.List;
 public class GUIModel implements Serializable {
 
     private static final long serialVersionUID = 1L;
-    
+
     private static final List<String> NOT_TRAINABLE_TYPES = Arrays.asList("zeroshot", "language", "yolo",
             "miniembedder", "summarizer", "ollama", "chatgpt");
 
@@ -82,10 +82,12 @@ public class GUIModel implements Serializable {
     private int keepAlive = 30;
 
     private Integer contextSize;
-    
+
     private String apiKey;
-    
+
     private boolean apiKeySet = false;
+
+    private int ttl = 1440;
 
     private GUITraining training = new GUITraining();
 
@@ -425,7 +427,7 @@ public class GUIModel implements Serializable {
     public void setModelSpec(String modelSpec) {
         this.modelSpec = modelSpec;
     }
-    
+
     public int getTimeout() {
         return timeout;
     }
@@ -433,7 +435,7 @@ public class GUIModel implements Serializable {
     public void setTimeout(int timeout) {
         this.timeout = timeout;
     }
-    
+
     public int getKeepAlive() {
         return keepAlive;
     }
@@ -449,7 +451,7 @@ public class GUIModel implements Serializable {
     public void setContextSize(Integer contextSize) {
         this.contextSize = contextSize;
     }
-    
+
     public String getApiKey() {
         return apiKey;
     }
@@ -464,5 +466,13 @@ public class GUIModel implements Serializable {
 
     public void setApiKeySet(boolean apiKeySet) {
         this.apiKeySet = apiKeySet;
+    }
+
+    public int getTtl() {
+        return ttl;
+    }
+
+    public void setTtl(int ttl) {
+        this.ttl = ttl;
     }
 }

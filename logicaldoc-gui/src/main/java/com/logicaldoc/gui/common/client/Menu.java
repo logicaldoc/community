@@ -217,8 +217,6 @@ public class Menu {
 
     public static final long PRODUCT_EVALUATION = 20;
 
-    public static final long CHATGPT = -2130;
-
     public static final long PROFILE_SECURITY = 41;
 
     public static final long APIKEYS = 42;

@@ -111,6 +111,8 @@ public class ModelProperties extends ModelDetailsTab {
 
     private static final String APIKEY = "apikey";
 
+    private static final String TTL = "ttl";
+
     private DynamicForm form = new DynamicForm();
 
     private HLayout container = new HLayout();
@@ -429,7 +431,17 @@ public class ModelProperties extends ModelDetailsTab {
         apiKey.setVisible(chatgpt);
         apiKey.setRequired(chatgpt && !model.isApiKeySet());
 
-        form.setItems(id, type, name, label, endpoint, modelSpec, timeout, keepAlive, contextSize, apiKey, features,
+        // How long the files uploaded to OpenAI live there, at most (mandatory)
+        SpinnerItem ttl = ItemFactory.newSpinnerItem(TTL, model.getTtl());
+        ttl.setHint(I18N.message("minutes").toLowerCase());
+        ttl.setMin(60); // OpenAI accepts at least 1 hour
+        ttl.setMax(43200); // and at most 30 days
+        ttl.setStep(60);
+        ttl.addChangedHandler(changedHandler);
+        ttl.setVisible(chatgpt);
+        ttl.setRequired(chatgpt);
+
+        form.setItems(id, type, name, label, endpoint, modelSpec, timeout, keepAlive, contextSize, apiKey, ttl, features,
                 categories, activationSelector, weightInit, loss, updater, learningRate, epsilon, momentum, batch, seed,
                 cutoff, ngramMin, ngramMax, language, vectorSize, minWordFrequency, windowSize, chunkSize, minChunkSize,
                 minChunkSizeChars, maxChunks, workers, alpha, minAlpha, trainingImagesWidth, trainingImagesHeight,
@@ -467,6 +479,7 @@ public class ModelProperties extends ModelDetailsTab {
             // Empty: keep the stored key (the server ignores a null apiKey)
             String key = form.getValueAsString(APIKEY);
             model.setApiKey(key == null || key.trim().isEmpty() ? null : key.trim());
+            model.setTtl(Integer.parseInt(form.getValueAsString(TTL)));
         }
 
         model.setLanguage(form.getValueAsString(LANGUAGE));

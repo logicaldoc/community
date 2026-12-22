@@ -136,7 +136,7 @@ public class SummaryDialog extends Window {
         modelSelector = ItemFactory.newSelectItem(MODEL);
         modelSelector.setValueField("id");
         modelSelector.setDisplayField("name");
-        modelSelector.setOptionDataSource(new ModelsDS(Arrays.asList("summarizer", "ollama")));
+        modelSelector.setOptionDataSource(new ModelsDS(Arrays.asList("summarizer", "ollama", "chatgpt")));
         modelSelector.addDataArrivedHandler(dataArrived -> {
             modelSelector.setValue(dataArrived.getData().get(dataArrived.getStartRow()).getAttributeAsString("id"));
             onModelChanged();
@@ -181,16 +181,18 @@ public class SummaryDialog extends Window {
     }
 
     private void onSummarize() {
+        Long modelId = Long.parseLong(modelSelector.getValueAsString());
         Integer sentences = sentencesItem.getValueAsInteger();
         Double lambda = mmrlambdaItem.getValueAsDouble();
 
-        Long modelId = null;
         LD.contactingServer();
-        AIService.Instance.get().summarize(document.getId(), document.getFileVersion(), modelId, sentences, lambda,
+        AIService.Instance.get().summarize(document.getId(),
+                fileVersion != null ? fileVersion : document.getFileVersion(), modelId, sentences, lambda,
                 new DefaultAsyncCallback<>() {
 
                     @Override
                     public void handleSuccess(String result) {
+                        LD.clearPrompt();
                         summary = result != null ? result : "";
                         html.setContents(summary);
                     }
