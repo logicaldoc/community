@@ -70,18 +70,18 @@ public class PswRecovery extends HttpServlet {
         try {
             HttpSession session = request.getSession();
             String ticketId = request.getParameter(TICKET_ID);
+
             long userId = Long.parseLong(request.getParameter("userId"));
+            if (StringUtils.isEmpty(ticketId))
+                ticketId = (String) request.getAttribute(TICKET_ID);
+            if (StringUtils.isEmpty(ticketId))
+                ticketId = (String) session.getAttribute(TICKET_ID);
+
             String tenant = request.getParameter("tenant");
             if (tenant == null)
                 tenant = Tenant.DEFAULT_NAME;
 
-            if (StringUtils.isEmpty(ticketId))
-                ticketId = (String) request.getAttribute(TICKET_ID);
-
-            if (StringUtils.isEmpty(ticketId))
-                ticketId = (String) session.getAttribute(TICKET_ID);
-
-            log.debug("Recover password for ticket with ticketId={}", ticketId);
+            log.debug("Recover password for ticket with ticketId = {}", ticketId);
 
             TicketDAO ticketDao = TicketDAO.get();
             Ticket ticket = ticketDao.findByTicketId(ticketId);
