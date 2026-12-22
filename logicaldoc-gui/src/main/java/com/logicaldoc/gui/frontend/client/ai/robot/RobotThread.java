@@ -19,7 +19,6 @@ import com.smartgwt.client.types.HeaderControls;
 import com.smartgwt.client.types.Overflow;
 import com.smartgwt.client.types.Positioning;
 import com.smartgwt.client.types.VerticalAlignment;
-import com.smartgwt.client.util.SC;
 import com.smartgwt.client.widgets.Window;
 import com.smartgwt.client.widgets.form.DynamicForm;
 import com.smartgwt.client.widgets.form.fields.FormItemIcon;
@@ -88,13 +87,13 @@ public class RobotThread extends Window {
         ask.setInlineIconAlign(Alignment.RIGHT);
         ask.setText(AwesomeFactory.getIconHtml("paper-plane"));
 //        ask.setWidth(36);
-        
+
         FormItemIcon clean = new FormItemIcon();
         clean.setInline(true);
         clean.setInlineIconAlign(Alignment.RIGHT);
         clean.setText(AwesomeFactory.getIconHtml("broom-wide"));
-        clean.setWidth(30);
-        
+        clean.setWidth(18);
+
         TextItem question = ItemFactory.newTextItem("question", null);
         question.setShowTitle(false);
         question.setBrowserSpellCheck(true);
@@ -127,7 +126,6 @@ public class RobotThread extends Window {
      * Deletes the conversation on the server, then closes this dialogue
      */
     private void onClean() {
-        SC.say("clean clicked");
         RobotService.Instance.get().closeConversation(robot.getId(), new DefaultAsyncCallback<>() {
             @Override
             public void handleSuccess(Void result) {
