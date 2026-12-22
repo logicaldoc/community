@@ -11,7 +11,6 @@ import com.logicaldoc.gui.common.client.util.ItemFactory;
 import com.logicaldoc.gui.common.client.util.Util;
 import com.smartgwt.client.data.AdvancedCriteria;
 import com.smartgwt.client.data.Criterion;
-import com.smartgwt.client.types.AutoComplete;
 import com.smartgwt.client.types.AutoFitWidthApproach;
 import com.smartgwt.client.types.OperatorId;
 import com.smartgwt.client.types.SelectionStyle;
@@ -19,8 +18,8 @@ import com.smartgwt.client.types.TitleOrientation;
 import com.smartgwt.client.widgets.IButton;
 import com.smartgwt.client.widgets.form.DynamicForm;
 import com.smartgwt.client.widgets.form.fields.DoubleItem;
+import com.smartgwt.client.widgets.form.fields.FormItem;
 import com.smartgwt.client.widgets.form.fields.MultiComboBoxItem;
-import com.smartgwt.client.widgets.form.fields.PasswordItem;
 import com.smartgwt.client.widgets.form.fields.SelectItem;
 import com.smartgwt.client.widgets.form.fields.SpinnerItem;
 import com.smartgwt.client.widgets.form.fields.StaticTextItem;
@@ -420,16 +419,24 @@ public class ModelProperties extends ModelDetailsTab {
         contextSize.setRequired(false);
 
         /*
-         * The stored key is never shown: the field is always empty, and an
-         * empty field keeps the current key
+         * Two invisible fields to 'mask' the real credentials to the browser
+         * and prevent it to auto-fill the API key
          */
-        PasswordItem apiKey = new PasswordItem(APIKEY, I18N.message(APIKEY));
+        TextItem fakeUsername = ItemFactory.newTextItem("prevent_autofill", "");
+        fakeUsername.setCellStyle("nodisplay");
+        fakeUsername.setVisible(chatgpt);
+        TextItem hiddenApiKey = ItemFactory.newTextItem("apikey_hidden", "");
+        hiddenApiKey.setCellStyle("nodisplay");
+        hiddenApiKey.setVisible(chatgpt);
+
+        /*
+         * The stored key is never sent to the browser: "set" is only a marker
+         * that makes the field show the asterisks
+         */
+        FormItem apiKey = ItemFactory.newSafePasswordItem(APIKEY, I18N.message(APIKEY),
+                model.isApiKeySet() ? "set" : "", hiddenApiKey, changedHandler);
         apiKey.setWidth(250);
-        apiKey.setHint(model.isApiKeySet() ? I18N.message("apikeyset") : null);
-        apiKey.addChangedHandler(changedHandler);
-        apiKey.setAutoComplete(AutoComplete.NONE);
         apiKey.setVisible(chatgpt);
-        apiKey.setRequired(chatgpt && !model.isApiKeySet());
 
         // How long the files uploaded to OpenAI live there, at most (mandatory)
         SpinnerItem ttl = ItemFactory.newSpinnerItem(TTL, model.getTtl());
@@ -441,11 +448,11 @@ public class ModelProperties extends ModelDetailsTab {
         ttl.setVisible(chatgpt);
         ttl.setRequired(chatgpt);
 
-        form.setItems(id, type, name, label, endpoint, modelSpec, timeout, keepAlive, contextSize, apiKey, ttl, features,
-                categories, activationSelector, weightInit, loss, updater, learningRate, epsilon, momentum, batch, seed,
-                cutoff, ngramMin, ngramMax, language, vectorSize, minWordFrequency, windowSize, chunkSize, minChunkSize,
-                minChunkSizeChars, maxChunks, workers, alpha, minAlpha, trainingImagesWidth, trainingImagesHeight,
-                threshold, description);
+        form.setItems(id, type, name, label, endpoint, modelSpec, timeout, keepAlive, contextSize, fakeUsername,
+                hiddenApiKey, apiKey, ttl, features, categories, activationSelector, weightInit, loss, updater,
+                learningRate, epsilon, momentum, batch, seed, cutoff, ngramMin, ngramMax, language, vectorSize,
+                minWordFrequency, windowSize, chunkSize, minChunkSize, minChunkSizeChars, maxChunks, workers, alpha,
+                minAlpha, trainingImagesWidth, trainingImagesHeight, threshold, description);
 
         container.setMembersMargin(3);
         container.addMember(form);
@@ -476,9 +483,18 @@ public class ModelProperties extends ModelDetailsTab {
         }
 
         if (CHATGPT.equals(model.getType())) {
+            // The typed key is in the hidden field, the visible one only
+            // contains asterisks
+            String key = form.getValueAsString("apikey_hidden");
+            boolean noKey = key == null || key.trim().isEmpty();
+
+            if (noKey && !model.isApiKeySet()) {
+                form.setFieldErrors(APIKEY, new String[] { I18N.message("fieldrequired") }, true);
+                return false;
+            }
+
             // Empty: keep the stored key (the server ignores a null apiKey)
-            String key = form.getValueAsString(APIKEY);
-            model.setApiKey(key == null || key.trim().isEmpty() ? null : key.trim());
+            model.setApiKey(noKey ? null : key.trim());
             model.setTtl(Integer.parseInt(form.getValueAsString(TTL)));
         }
 
