@@ -410,10 +410,17 @@ select A.id, A.customId, A.docRef, A.type, A.version, A.lastModified, A.date, A.
 
 		if (formId != null)
 			query.append(" and A.formId=" + Long.toString(formId));
-		if (StringUtils.isNotEmpty(request.getParameter(INDEXED)))
-			query.append(" and A.indexingStatus=" + request.getParameter(INDEXED));
 
 		Map<String, Object> params = new HashMap<>();
+		if (StringUtils.isNotEmpty(request.getParameter(INDEXED))) {
+			query.append(" and A.indexingStatus=:indexingStatus ");
+			int indexingStatusOrdinal = Integer.parseInt(request.getParameter(INDEXED));
+			IndexingStatus[] indexingStatusValues = IndexingStatus.values();
+			if (indexingStatusOrdinal < 0 || indexingStatusOrdinal >= indexingStatusValues.length)
+				throw new NumberFormatException("Invalid indexing status: " + indexingStatusOrdinal);
+			params.put("indexingStatus", indexingStatusValues[indexingStatusOrdinal]);
+		}
+
 		if (filename != null) {
 			query.append(" and lower(A.fileName) like :fileName ");
 			params.put("fileName", "%" + filename.toLowerCase() + "%");

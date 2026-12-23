@@ -99,6 +99,11 @@ public class PswRecovery extends HttpServlet {
 				}
 
 				User user = UserDAO.get().findById(Long.parseLong(userId));
+				if (user == null || ticket.getUserId() != user.getId()) {
+					log.warn("Ticket {} does not belong to the requesting user {}", ticketId, userId);
+					writeResponse(response, "Request not correctly processed");
+					return;
+				}
 
 				sendEmail(request, response, tenant, user);
 			}
