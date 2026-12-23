@@ -3,6 +3,8 @@ package com.logicaldoc.web.data;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.text.DateFormat;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -11,9 +13,11 @@ import org.apache.commons.lang3.StringUtils;
 
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.document.DocumentHistoryDAO;
+import com.logicaldoc.core.folder.FolderDAO;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.menu.Menu;
 import com.logicaldoc.core.security.menu.MenuDAO;
+import com.logicaldoc.core.security.user.Group;
 import com.logicaldoc.core.util.IconSelector;
 import com.logicaldoc.i18n.I18N;
 import com.logicaldoc.util.io.FileUtil;
@@ -42,11 +46,24 @@ public class FolderHistoryDataServlet extends AbstractDataServlet {
                                                   from FolderHistory A 
                                                  where A.deleted = 0
                                                 """);
-        if (request.getParameter("id") != null)
-            query.append(" and A.folderId = %s".formatted(request.getParameter("id")));
+        Map<String, Object> params = new HashMap<>();                                                
+	    if (request.getParameter("id") != null) {
+	    	long folderId = Long.parseLong(request.getParameter("id"));
+	    	if (!FolderDAO.get().isReadAllowed(folderId, session.getUserId()))
+	    		throw new IOException("Unaccessible folder");
+	    	params.put("folderId", folderId);
+	    	query.append(" and A.folderId = :folderId");
+	    } else if (!session.getUser().isMemberOf(Group.GROUP_ADMIN)) {
+	    	Collection<Long> accessibleFolderIds = FolderDAO.get().findFolderIdByUserId(session.getUserId(), null,
+	    			true);
+	    	if (accessibleFolderIds.isEmpty())
+	    		throw new IOException("No accessible folders");
+	    	params.put("folderIds", accessibleFolderIds);
+	    	query.append(" and A.folderId in (:folderIds)");
+	    }                                                
         query.append(" order by A.date desc ");
 
-        List<?> records = DocumentHistoryDAO.get().findByQuery(query.toString(), (Map<String, Object>) null,
+        List<?> records = DocumentHistoryDAO.get().findByQuery(query.toString(), params,
                 max != null ? max : 100);
 
         /*

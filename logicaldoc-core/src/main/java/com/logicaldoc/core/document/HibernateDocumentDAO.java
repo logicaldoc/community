@@ -660,12 +660,15 @@ public class HibernateDocumentDAO extends HibernatePersistentObjectDAO<Document>
         final Map<String, Long> map = new HashMap<>();
 
         StringBuilder query = new StringBuilder("SELECT ld_count, ld_tag from ld_uniquetag where 1 = 1 ");
-        if (StringUtils.isNotEmpty(firstLetter))
-            query.append(" and lower(ld_tag) like '%s%%' ".formatted(firstLetter.toLowerCase()));
+        Map<String, Object> params = new HashMap<>();
+        if (StringUtils.isNotEmpty(firstLetter)) {
+            query.append(" and lower(ld_tag) like :tagLike ");
+            params.put("tagLike", "%s%%".formatted(firstLetter.toLowerCase()));
+        }
         if (tenantId != null)
             query.append(AND_LD_TENANTID_D.formatted(tenantId));
 
-        query(query.toString(), new RowMapper<Object>() {
+        query(query.toString(), params, new RowMapper<Object>() {
 
             @Override
             public Object mapRow(ResultSet rs, int rowNumber) throws SQLException {

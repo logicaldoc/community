@@ -55,7 +55,6 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.MediaType;
-import jakarta.ws.rs.core.PathSegment;
 import jakarta.ws.rs.core.Response;
 
 @Path("/")
@@ -930,11 +929,10 @@ public class RestDocumentService extends SoapDocumentService implements Document
 	@Path("/unprotect")
 	@Consumes({ MediaType.APPLICATION_FORM_URLENCODED })
 	@Operation(summary = "Temporarily removes password protection", description = "Unprotect a document that is password protected. If the given password is right, the document remains unprotected for the duration of the session")
-	public boolean unprotect(@FormParam("docId")
-	@Parameter(description = "Document ID", required = true)
-	long docId, @FormParam("password")
-	@Parameter(description = "A password", required = true)
-	String password) throws PersistenceException, AuthenticationException, WebserviceException {
+	public boolean unprotect(
+			@FormParam("docId")	@Parameter(description = "Document ID", required = true) long docId, 
+			@FormParam("password") @Parameter(description = "A password", required = true) String password) 
+			throws PersistenceException, AuthenticationException, WebserviceException {
 		String sid = validateSessionREST();
 		return super.unprotect(sid, docId, password);
 	}
@@ -944,12 +942,11 @@ public class RestDocumentService extends SoapDocumentService implements Document
 	@Path("/thumbnail/{type}/{docpath:.*}")
 	@Produces("image/png")
 	@ApiResponses(value = {
-			@ApiResponse(description = "default response", content = @Content(mediaType = "image/png", schema = @Schema(type = "string", format = "binary"))) })
-	public Response getThumbnail(@PathParam("type")
-	String type, @PathParam("docpath")
-	String docPath, @PathParam("docpath")
-	List<PathSegment> docPathList) throws AuthenticationException, WebserviceException, PersistenceException,
-			IOException, PermissionException {
+			@ApiResponse(description = "Thumbnail image", content = @Content(mediaType = "image/png", schema = @Schema(type = "string", format = "binary"))) })
+	public Response getThumbnail(
+			@PathParam("type") @Parameter(description = "Type of thumbnail to generate (e.g., thumb, tile, mobile)", required = true) String type, 
+			@PathParam("docpath") @Parameter(description = "Path of the document. This parameter captures the full path using a greedy pattern and may include multiple nested folders.", required = true) String docPath) 
+					throws AuthenticationException, WebserviceException, PersistenceException, IOException, PermissionException {
 		String sid = validateSessionREST();
 
 		String myPath = "/" + docPath;

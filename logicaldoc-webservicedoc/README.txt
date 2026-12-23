@@ -15,3 +15,8 @@ http://localhost:8084/services/rest/folderSWG/openapi.json
 http://localhost:8084/services/rest/folderSWG/openapi.yaml
 
 http://localhost:8084/services/rest/bookmarkSWG/api-docs?url=http://localhost:8084/services/rest/bookmarkSWG/openapi.json
+
+
+
+http://localhost:8084/services/rest/bookmarkSWG/api-docs?url=http://localhost:8084/services/rest/bookmarkSWG/openapi.json
+http://localhost:8084/services/rest/RestStampSwagger/enterpriseStamp/openapi.yaml
