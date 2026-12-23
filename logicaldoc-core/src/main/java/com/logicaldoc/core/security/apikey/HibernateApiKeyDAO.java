@@ -10,7 +10,7 @@ import org.springframework.stereotype.Repository;
 
 import com.logicaldoc.core.HibernatePersistentObjectDAO;
 import com.logicaldoc.core.PersistenceException;
-import com.logicaldoc.util.crypt.Encrypter;
+import com.logicaldoc.util.encryption.PasswordEncoder;
 import com.logicaldoc.util.html.HTMLSanitizer;
 
 import jakarta.transaction.Transactional;
@@ -52,9 +52,9 @@ public class HibernateApiKeyDAO extends HibernatePersistentObjectDAO<ApiKey> imp
     }
 
     @Override
-    public ApiKey findByKey(String key) throws PersistenceException, NoSuchAlgorithmException {
-        return findByWhere("_entity.key = :key", Map.of("key", Encrypter.encodeSHA256(key)), null, null).stream()
-                .findFirst().orElse(null);
+    public ApiKey findByKey(String key) throws PersistenceException {
+        return findByWhere("_entity.deleted = 0", null, null).stream()
+                .filter(k -> PasswordEncoder.matches(key, k.getKey())).findFirst().orElse(null);
     }
 
     @Override

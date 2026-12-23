@@ -5,15 +5,15 @@ import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document.OutputSettings;
 import org.jsoup.safety.Safelist;
 
-import com.logicaldoc.util.crypt.Encrypter;
+import com.logicaldoc.util.encryption.Encryption;
 
 public class UtilWorkbench {
 
 	public static void main(String[] args) throws Exception {
-	    String encrypted = Encrypter.get().encrypt("marco");
+	    String encrypted = Encryption.get().encrypt("marco");
 	    System.out.println("encrypted: "+encrypted);
 	    
-	    String decrypted = Encrypter.get().decrypt(encrypted);
+	    String decrypted = Encryption.get().decrypt(encrypted);
         System.out.println("decrypted: "+decrypted);
 
 		

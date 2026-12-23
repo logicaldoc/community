@@ -2,7 +2,6 @@ package com.logicaldoc.core.document;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.security.NoSuchAlgorithmException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -667,7 +666,7 @@ public class HibernateDocumentDAO extends HibernatePersistentObjectDAO<Document>
         StringBuilder query = new StringBuilder("SELECT ld_count, ld_tag from ld_uniquetag where 1 = 1 ");
         if (StringUtils.isNotEmpty(firstLetter)) {
             query.append(" and lower(ld_tag) like :tagLike ");
-            params.put("tagLike", "%s%%".formatted(firstLetter.substring(0,1).toLowerCase()));
+            params.put("tagLike", "%s%%".formatted(firstLetter.substring(0, 1).toLowerCase()));
         }
 
         if (tenantId != null)
@@ -1449,11 +1448,7 @@ public class HibernateDocumentDAO extends HibernatePersistentObjectDAO<Document>
             if (StringUtils.isNotEmpty(doc.getPassword()))
                 throw new PersistenceException("The document already has a password, unset it first");
 
-            try {
-                doc.setDecodedPassword(password);
-            } catch (NoSuchAlgorithmException e) {
-                throw new PersistenceException("Cannot cript the password", e);
-            }
+            doc.setDecodedPassword(password);
             store(doc, transaction);
 
             List<Version> versions = versionDAO.findByDocId(docId);

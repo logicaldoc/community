@@ -10,7 +10,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 import com.logicaldoc.core.PersistenceException;
-import com.logicaldoc.util.crypt.Encrypter.EncryptionException;
+import com.logicaldoc.util.encryption.EncryptionException;
 import com.logicaldoc.util.plugin.PluginException;
 
 /**

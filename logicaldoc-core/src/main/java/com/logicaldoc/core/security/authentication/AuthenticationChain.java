@@ -62,10 +62,9 @@ public class AuthenticationChain extends AbstractAuthenticator {
         List<AuthenticationException> errors = new ArrayList<>();
 
         User user = validateAnonymousUser(username, key, client);
-
         if (user == null)
             user = authenticateUsingAuthenticators(username, password, key, client, user, errors);
-
+        
         /*
          * At the end we need to do in any case some default validations
          */

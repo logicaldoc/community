@@ -56,14 +56,21 @@ public class HibernateGenericDAO extends HibernatePersistentObjectDAO<Generic> i
     public Generic findByAlternateKey(String type, String subtype, Long qualifier, long tenantId, boolean initialize)
             throws PersistenceException {
 
-        StringBuilder sb = new StringBuilder(
+        Map<String, Object> params = new HashMap<>();
+        params.put("type", type);
+        params.put("subtype", subtype);
+        params.put("tenantId", tenantId);
+        
+        StringBuilder query = new StringBuilder(
                 "_entity.type = :type and _entity.subtype = :subtype and _entity.tenantId = :tenantId ");
-        if (qualifier != null)
-            sb.append(" and _entity.qualifier = %d".formatted(qualifier));
-        else
-            sb.append(" and _entity.qualifier is null");
-        Generic generic = findByWhere(sb.toString(), Map.of("type", type, "subtype", subtype, "tenantId", tenantId),
-                null, null).stream().findFirst().orElse(null);
+        if (qualifier != null) {
+            query.append(" and _entity.qualifier = :qualifier");
+            params.put("qualifier", qualifier);
+        } else {
+            query.append(" and _entity.qualifier is null");
+        }
+
+        Generic generic = findByWhere(query.toString(), params, null, null).stream().findFirst().orElse(null);
         if (initialize)
             return initialize(generic);
         else

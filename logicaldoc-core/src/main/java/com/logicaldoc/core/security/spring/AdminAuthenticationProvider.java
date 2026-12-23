@@ -1,6 +1,5 @@
 package com.logicaldoc.core.security.spring;
 
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collection;
 
@@ -29,83 +28,79 @@ import com.logicaldoc.util.spring.Context;
  */
 public class AdminAuthenticationProvider implements AuthenticationProvider {
 
-	private static final Logger log = LoggerFactory.getLogger(AdminAuthenticationProvider.class);
+    private static final Logger log = LoggerFactory.getLogger(AdminAuthenticationProvider.class);
 
-	private static final String BADCREDENTIALS = "badcredentials";
+    private static final String BADCREDENTIALS = "badcredentials";
 
-	private static final String ADMIN = "admin";
+    private static final String ADMIN = "admin";
 
-	public AdminAuthenticationProvider() {
-		super();
-	}
+    public AdminAuthenticationProvider() {
+        super();
+    }
 
-	@Override
-	public Authentication authenticate(Authentication authentication) throws AuthenticationException {
-		UsernamePasswordAuthenticationToken auth = (UsernamePasswordAuthenticationToken) authentication;
-		String username = String.valueOf(auth.getPrincipal());
+    @Override
+    public Authentication authenticate(Authentication authentication) throws AuthenticationException {
+        UsernamePasswordAuthenticationToken auth = (UsernamePasswordAuthenticationToken) authentication;
+        String username = String.valueOf(auth.getPrincipal());
 
-		if (!ADMIN.equals(username))
-			throw new BadCredentialsException(BADCREDENTIALS);
+        if (!ADMIN.equals(username))
+            throw new BadCredentialsException(BADCREDENTIALS);
 
-		User user = new User();
-		user.setUsername(ADMIN);
-		try {
-			user.setDecodedPassword(String.valueOf(auth.getCredentials()));
-		} catch (NoSuchAlgorithmException e) {
-			log.error(e.getMessage(), e);
-		}
+        User user = new User();
+        user.setUsername(ADMIN);
+        user.setDecodedPassword(String.valueOf(auth.getCredentials()));
 
-		UserDAO uDao = UserDAO.get();
+        UserDAO uDao = UserDAO.get();
 
-		/**
-		 * The standard authentication has failed, now check the database
-		 * availability
-		 */
-		boolean dbAvailable = false;
-		try {
-			long userId = uDao.queryForLong("select ld_id from ld_user where ld_username='admin' and ld_deleted=0");
-			dbAvailable = userId == 1L;
-		} catch (Exception t) {
-			log.error(t.getMessage(), t);
-		}
+        /**
+         * The standard authentication has failed, now check the database
+         * availability
+         */
+        boolean dbAvailable = false;
+        try {
+            long userId = uDao.queryForLong("select ld_id from ld_user where ld_username='admin' and ld_deleted=0");
+            dbAvailable = userId == 1L;
+        } catch (Exception t) {
+            log.error(t.getMessage(), t);
+        }
 
-		String adminPasswd = null;
+        String adminPasswd = null;
 
-		if (dbAvailable) {
-			// If the database is available, get the password from the db
-			try {
-				adminPasswd = uDao
-						.queryForString("select ld_password from ld_user where ld_username='admin' and ld_deleted=0");
-			} catch (Exception t) {
-				log.error(t.getMessage(), t);
-			}
-		} else {
-			// If the database is not available, get the password from the
-			// configuration file
-			try {
-				ContextProperties config = Context.get().getConfig();
-				adminPasswd = config.getProperty("adminpasswd");
-			} catch (Exception t) {
-				log.error(t.getMessage(), t);
-			}
-		}
+        if (dbAvailable) {
+            // If the database is available, get the password from the db
+            try {
+                adminPasswd = uDao
+                        .queryForString("select ld_password from ld_user where ld_username='admin' and ld_deleted=0");
+            } catch (Exception t) {
+                log.error(t.getMessage(), t);
+            }
+        } else {
+            // If the database is not available, get the password from the
+            // configuration file
+            try {
+                ContextProperties config = Context.get().getConfig();
+                adminPasswd = config.getProperty("adminpasswd");
+            } catch (Exception t) {
+                log.error(t.getMessage(), t);
+            }
+        }
 
-		if (adminPasswd == null || adminPasswd.isEmpty())
-			throw new BadCredentialsException(BADCREDENTIALS);
+        if (adminPasswd == null || adminPasswd.isEmpty())
+            throw new BadCredentialsException(BADCREDENTIALS);
 
-		if (!user.getPassword().equals(adminPasswd))
-			throw new BadCredentialsException(BADCREDENTIALS);
+        if (!user.getPassword().equals(adminPasswd))
+            throw new BadCredentialsException(BADCREDENTIALS);
 
-		Collection<GrantedAuthority> authorities = new ArrayList<>();
-		authorities.add(new SimpleGrantedAuthority(ADMIN));
+        Collection<GrantedAuthority> authorities = new ArrayList<>();
+        authorities.add(new SimpleGrantedAuthority(ADMIN));
 
-		// Return an authenticated token, containing user data and
-		// authorities
-		return new LDAuthenticationToken(user, null, authorities);
-	}
+        // Return an authenticated token, containing user data and
+        // authorities
+        return new LDAuthenticationToken(user, null, authorities);
+    }
 
-	@Override
-	public boolean supports(Class<?> arg0) {
-		return true;
-	}
+    @Override
+    public boolean supports(Class<?> arg0) {
+        return true;
+    }
 }

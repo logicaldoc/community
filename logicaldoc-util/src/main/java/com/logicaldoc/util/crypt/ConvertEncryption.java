@@ -11,6 +11,14 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.logicaldoc.util.encryption.Encryption;
+
+/**
+ * Utility class to convert old encrypted strings to the new format 
+ * 
+ * @author Marco Meschieri - LogicalDOC
+ * @since 9.3.2
+ */
 @Deprecated(since = "9.3.2", forRemoval = true)
 public class ConvertEncryption {
 
@@ -28,7 +36,7 @@ public class ConvertEncryption {
 
     private String encryptionKey;
 
-    private Encrypter encrypter;
+    private Encryption encryption;
 
     private Connection con;
 
@@ -51,7 +59,7 @@ public class ConvertEncryption {
      */
     public void convert() {
         try {
-            encrypter = new Encrypter(encryptionKey);
+            encryption = new Encryption(encryptionKey);
             doConnection();
             convertEmailAccounts();
             convertImportFolders();
@@ -87,7 +95,7 @@ public class ConvertEncryption {
         for (String oldSecret : oldSecrets.stream().filter(s -> s != null && !s.isEmpty()).toList()) {
             try {
                 String cleanOldSecret = new CryptUtil(KEY).decrypt(oldSecret);
-                String newSecret = encrypter.encrypt(cleanOldSecret);
+                String newSecret = encryption.encrypt(cleanOldSecret);
                 if (newSecret != null && !newSecret.isEmpty())
                     try (PreparedStatement st = con.prepareStatement(
                             "update ld_emailaccount set ld_clientsecret = ? where ld_clientsecret = ?")) {
@@ -106,7 +114,7 @@ public class ConvertEncryption {
         for (String oldPassword : oldPasswords.stream().filter(s -> s != null && !s.isEmpty()).toList()) {
             try {
                 String cleanOldPassword = new CryptUtil(KEY).decrypt(oldPassword);
-                String newPassword = encrypter.encrypt(cleanOldPassword);
+                String newPassword = encryption.encrypt(cleanOldPassword);
                 if (newPassword != null && !newPassword.isEmpty())
                     try (PreparedStatement st = con
                             .prepareStatement("update ld_emailaccount set ld_password = ? where ld_password = ?")) {
@@ -140,7 +148,7 @@ public class ConvertEncryption {
         for (String oldPassword : oldPasswords.stream().filter(s -> s != null && !s.isEmpty()).toList()) {
             try {
                 String cleanOldPassword = new CryptUtil(KEY).decrypt(oldPassword);
-                String newPassword = encrypter.encrypt(cleanOldPassword);
+                String newPassword = encryption.encrypt(cleanOldPassword);
                 if (newPassword != null && !newPassword.isEmpty())
                     try (PreparedStatement st = con
                             .prepareStatement("update ld_importfolder set ld_password = ? where ld_password = ?")) {
@@ -173,7 +181,7 @@ public class ConvertEncryption {
         for (String oldPassword : oldPasswords.stream().filter(s -> s != null && !s.isEmpty()).toList()) {
             try {
                 String cleanOldPassword = new CryptUtil(KEY).decrypt(oldPassword);
-                String newPassword = encrypter.encrypt(cleanOldPassword);
+                String newPassword = encryption.encrypt(cleanOldPassword);
                 if (newPassword != null && !newPassword.isEmpty())
                     try (PreparedStatement st = con
                             .prepareStatement("update ld_ldapserver set ld_password = ? where ld_password = ?")) {
@@ -206,7 +214,7 @@ public class ConvertEncryption {
         for (String oldPassword : oldPasswords.stream().filter(s -> s != null && !s.isEmpty()).toList()) {
             try {
                 String cleanOldPassword = new CryptUtil(KEY).decrypt(oldPassword);
-                String newPassword = encrypter.encrypt(cleanOldPassword);
+                String newPassword = encryption.encrypt(cleanOldPassword);
                 if (newPassword != null && !newPassword.isEmpty())
                     try (PreparedStatement st = con
                             .prepareStatement("update ld_keystore set ld_password = ? where ld_password = ?")) {
@@ -223,7 +231,7 @@ public class ConvertEncryption {
 
         System.out.println("Encrypted %d passwords of Keystore".formatted(passwordCount));
     }
-    
+
     private void convertStamp() throws SQLException {
         final String KEY = "vv4J33p67R7xA8PfdthB6GN969a98Y345hdS656AMCM8eZsMEV";
 
@@ -239,7 +247,7 @@ public class ConvertEncryption {
         for (String oldImage : oldImages.stream().filter(s -> s != null && !s.isEmpty()).toList()) {
             try {
                 String cleanOldImage = new CryptUtil(KEY).decrypt(oldImage);
-                String newImage = encrypter.encrypt(cleanOldImage);
+                String newImage = encryption.encrypt(cleanOldImage);
                 if (newImage != null && !newImage.isEmpty())
                     try (PreparedStatement st = con
                             .prepareStatement("update ld_stamp set ld_image = ? where ld_image = ?")) {
@@ -256,7 +264,7 @@ public class ConvertEncryption {
 
         System.out.println("Encrypted %d images of Stamp".formatted(imageCount));
     }
-    
+
     /**
      * Execute a SQL statements in the passed string
      * 

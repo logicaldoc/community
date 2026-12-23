@@ -1,6 +1,5 @@
 package com.logicaldoc.core.document;
 
-import java.security.NoSuchAlgorithmException;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Locale;
@@ -24,7 +23,7 @@ import com.logicaldoc.core.metadata.Attribute;
 import com.logicaldoc.core.metadata.TemplateDAO;
 import com.logicaldoc.core.util.IconSelector;
 import com.logicaldoc.util.LocaleUtil;
-import com.logicaldoc.util.crypt.Encrypter;
+import com.logicaldoc.util.encryption.PasswordEncoder;
 import com.logicaldoc.util.io.FileUtil;
 
 import jakarta.persistence.Column;
@@ -36,15 +35,20 @@ import jakarta.persistence.Transient;
 /**
  * The Document is the central entity of LogicalDOC. A Document is a persistent
  * business object and represents metadata over a single file stored into the
- * DMS. <p> Each document has one or more Versions. The most recent version is
- * the one used as default when we refer to a Document, but all previous
- * versions are accessible from the history even if the are not indexed. </p>
+ * DMS.
+ * <p>
+ * Each document has one or more Versions. The most recent version is the one
+ * used as default when we refer to a Document, but all previous versions are
+ * accessible from the history even if the are not indexed.
+ * </p>
  * 
- * <p> Each Version carries out two main informations, the version code itself
- * that is called simply 'version', and the file version, called 'fileVersion'.
- * The first identified the Version itself while the second refers to the file
+ * <p>
+ * Each Version carries out two main informations, the version code itself that
+ * is called simply 'version', and the file version, called 'fileVersion'. The
+ * first identified the Version itself while the second refers to the file
  * content. In general not all updates to a document involves the upload of a
- * new file. </p>
+ * new file.
+ * </p>
  * 
  * A Document is written in a single language, this language defines the
  * full-text index in which the document's content will be stored.
@@ -74,7 +78,8 @@ public abstract class AbstractDocument extends Fillable implements Transactional
      */
     public static final int NATURE_DOC = 0;
 
-    @JdbcTypeCode(SqlTypes.INTEGER) @Column(name = "ld_immutable", nullable = false)
+    @JdbcTypeCode(SqlTypes.INTEGER)
+    @Column(name = "ld_immutable", nullable = false)
     private boolean immutable = false;
 
     @Column(name = "ld_customid")
@@ -113,13 +118,16 @@ public abstract class AbstractDocument extends Fillable implements Transactional
     @Column(name = "ld_creatorid", nullable = false)
     private long creatorId;
 
-    @Column(name = "ld_status") @Enumerated(EnumType.ORDINAL)
+    @Column(name = "ld_status")
+    @Enumerated(EnumType.ORDINAL)
     private DocumentStatus status = DocumentStatus.UNLOCKED;
 
-    @Column(name = "ld_indexed", nullable = false) @Enumerated(EnumType.ORDINAL)
+    @Column(name = "ld_indexed", nullable = false)
+    @Enumerated(EnumType.ORDINAL)
     private IndexingStatus indexingStatus = IndexingStatus.TO_INDEX;
 
-    @Column(name = "ld_embedded", nullable = false) @Enumerated(EnumType.ORDINAL)
+    @Column(name = "ld_embedded", nullable = false)
+    @Enumerated(EnumType.ORDINAL)
     private EmbeddingStatus embeddingStatus = EmbeddingStatus.TO_EMBED;
 
     @Column(name = "ld_type", length = 255)
@@ -140,10 +148,12 @@ public abstract class AbstractDocument extends Fillable implements Transactional
     @Column(name = "ld_filesize")
     private long fileSize = 0;
 
-    @JdbcTypeCode(SqlTypes.INTEGER) @Column(name = "ld_signed", nullable = false)
+    @JdbcTypeCode(SqlTypes.INTEGER)
+    @Column(name = "ld_signed", nullable = false)
     private boolean signed = false;
 
-    @JdbcTypeCode(SqlTypes.INTEGER) @Column(name = "ld_stamped", nullable = false)
+    @JdbcTypeCode(SqlTypes.INTEGER)
+    @Column(name = "ld_stamped", nullable = false)
     private boolean stamped = false;
 
     @Column(name = "ld_links", nullable = false)
@@ -182,7 +192,8 @@ public abstract class AbstractDocument extends Fillable implements Transactional
     @Column(name = "ld_color", length = 255)
     private String color;
 
-    @JdbcTypeCode(SqlTypes.INTEGER) @Column(name = "ld_published")
+    @JdbcTypeCode(SqlTypes.INTEGER)
+    @Column(name = "ld_published")
     private boolean published = true;
 
     @Column(name = "ld_startpublishing", columnDefinition = "DATETIME(3)")
@@ -724,13 +735,11 @@ public abstract class AbstractDocument extends Fillable implements Transactional
      * Sets the password and encode it
      * 
      * @param pwd The password in readable format
-     * 
-     * @throws NoSuchAlgorithmException Cripting error
      */
-    public void setDecodedPassword(String pwd) throws NoSuchAlgorithmException {
-        if (org.apache.commons.lang.StringUtils.isNotEmpty(pwd)) {
+    public void setDecodedPassword(String pwd) {
+        if (StringUtils.isNotEmpty(pwd)) {
             decodedPassword = pwd;
-            password = Encrypter.encodeSHA256(pwd);
+            password = PasswordEncoder.encode(pwd);
         } else {
             decodedPassword = null;
             password = null;
@@ -753,8 +762,7 @@ public abstract class AbstractDocument extends Fillable implements Transactional
             return true;
 
         try {
-            String test = Encrypter.encodeSHA256(myPassword);
-            return test.equals(getPassword());
+            return PasswordEncoder.matches(myPassword, getPassword());
         } catch (Exception t) {
             return false;
         }

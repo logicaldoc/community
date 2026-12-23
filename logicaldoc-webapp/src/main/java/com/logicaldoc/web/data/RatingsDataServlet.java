@@ -24,10 +24,14 @@ public class RatingsDataServlet extends AbstractDataServlet {
     private static final long serialVersionUID = 1L;
 
     @Override
-    protected void service(HttpServletRequest request, HttpServletResponse response, Session session, Integer max,
+    protected void service(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            Session session,
+            Integer max,
             Locale locale) throws PersistenceException, IOException {
 
-        String docId = request.getParameter("docId");
+        long docId = Long.parseLong(request.getParameter("docId"));
 
         DateFormat df = getDateFormat();
 
@@ -37,7 +41,7 @@ public class RatingsDataServlet extends AbstractDataServlet {
          * Iterate over records composing the response XML document
          */
         writer.print("<list>");
-        for (Rating rating : RatingDAO.get().findByDocId(Long.parseLong(docId))) {
+        for (Rating rating : RatingDAO.get().findByDocId(docId)) {
             writer.print("<rating>");
             writer.print(String.format("<id>%d</id>", rating.getId()));
             writer.print(String.format("<user><![CDATA[%s]]></user>", rating.getUsername()));

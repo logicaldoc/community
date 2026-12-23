@@ -27,8 +27,8 @@ import com.logicaldoc.core.generic.Generic;
 import com.logicaldoc.core.generic.GenericDAO;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
-import com.logicaldoc.util.crypt.Encrypter;
-import com.logicaldoc.util.crypt.Encrypter.EncryptionException;
+import com.logicaldoc.util.encryption.Encryption;
+import com.logicaldoc.util.encryption.EncryptionException;
 
 /**
  * Our Dropbox facade
@@ -215,7 +215,7 @@ public class Dropbox {
         Generic settings = getGeneric();
 
         try {
-            Encrypter encrypter = Encrypter.get();
+            Encryption encrypter = Encryption.get();
             if (StringUtils.isNotEmpty(settings.getString1()))
                 apiKey = encrypter.decrypt(settings.getString1());
             if (StringUtils.isNotEmpty(settings.getString2()))
@@ -244,7 +244,7 @@ public class Dropbox {
     void saveSettings() throws PersistenceException, EncryptionException, IOException {
         Generic settings = getGeneric();
 
-        Encrypter encrypter = Encrypter.get();
+        Encryption encrypter = Encryption.get();
         settings.setString1(encrypter.encrypt(apiKey));
         settings.setString2(encrypter.encrypt(apiSecret));
         if (StringUtils.isNotEmpty(accessToken))

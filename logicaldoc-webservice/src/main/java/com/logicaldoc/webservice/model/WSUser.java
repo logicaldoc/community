@@ -1,6 +1,5 @@
 package com.logicaldoc.webservice.model;
 
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashSet;
@@ -21,7 +20,7 @@ import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.security.user.UserSource;
 import com.logicaldoc.core.security.user.WorkingTime;
 import com.logicaldoc.core.sequence.SequenceDAO;
-import com.logicaldoc.util.crypt.Encrypter;
+import com.logicaldoc.util.encryption.PasswordEncoder;
 import com.logicaldoc.util.time.DateUtil;
 import com.logicaldoc.webservice.doc.WSDoc;
 
@@ -296,14 +295,12 @@ public class WSUser {
      * Sets the password and encode it
      * 
      * @param passwd The password in readable format
-     * 
-     * @throws NoSuchAlgorithmException Cripting error
      */
-    public void setPassword(String passwd) throws NoSuchAlgorithmException {
+    public void setPassword(String passwd) {
         decodedPassword = passwd;
         password = null;
         if (org.apache.commons.lang.StringUtils.isNotEmpty(passwd))
-            password = Encrypter.encodeSHA256(passwd);
+            password = PasswordEncoder.encode(passwd);
     }
 
     public void setName(String name) {
@@ -355,8 +352,8 @@ public class WSUser {
     }
 
     /**
-     * @return the name of the group associated to this user, that is
-     *         '_user_' + id
+     * @return the name of the group associated to this user, that is '_user_' +
+     *         id
      */
     public String getUserGroupName() {
         return "_user_%d".formatted(getId());

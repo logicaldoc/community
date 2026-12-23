@@ -28,8 +28,10 @@ import com.logicaldoc.util.spring.Context;
 
 /**
  * Abstract test case for the Core module. This class initializes a test
- * database and prepares the spring test context. <p> All LogicalDOC's tests
- * must extend this test case in order to find a ready and accessible database.
+ * database and prepares the spring test context.
+ * <p>
+ * All LogicalDOC's tests must extend this test case in order to find a ready
+ * and accessible database.
  * 
  * @author Marco Meschieri - LogicalDOC
  * @since 3.0

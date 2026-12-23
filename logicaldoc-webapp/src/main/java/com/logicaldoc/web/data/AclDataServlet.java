@@ -91,15 +91,12 @@ public class AclDataServlet extends AbstractDataServlet {
      */
     private Map<Long, String> getUsers(long tenantId) throws PersistenceException {
         Map<Long, String> users = new HashMap<>();
-        UserDAO dao = UserDAO.get();
-        dao.queryForResultSet(
-                "select ld_id, ld_username, ld_firstname, ld_name from ld_user where ld_deleted=0 and ld_tenantid="
-                        + tenantId,
-                null, null, rows -> {
+        UserDAO.get().queryForResultSet(
+                "select ld_id, ld_username, ld_firstname, ld_name from ld_user where ld_deleted = 0 and ld_tenantid = :tenantId",
+                Map.of("tenantId", tenantId), null, rows -> {
                     while (rows.next())
                         users.put(rows.getLong(1),
                                 String.format("%s %s (%s)", rows.getString(3), rows.getString(4), rows.getString(2)));
-
                 });
         return users;
     }
@@ -119,7 +116,7 @@ public class AclDataServlet extends AbstractDataServlet {
                 "select A.ld_groupid, B.ld_name, B.ld_type, A.ld_read, A.ld_write from ld_template_acl A, ld_group B where A.ld_templateid = %d"
                         .formatted(template.getId()));
         query.append(" and B.ld_tenantid = %d".formatted(template.getTenantId()));
-        query.append(" and B.ld_deleted=0 and A.ld_groupid = B.ld_id order by B.ld_name asc");
+        query.append(" and B.ld_deleted = 0 and A.ld_groupid = B.ld_id order by B.ld_name asc");
 
         tDao.queryForResultSet(query.toString(), null, null, rows -> {
             /*
@@ -167,25 +164,26 @@ public class AclDataServlet extends AbstractDataServlet {
         writer.write(LIST);
 
         // Prepare the query on the ACL in join with groups
-        StringBuilder query = new StringBuilder(
+        docDao.queryForResultSet(
                 """
-                 select A.ld_groupid, B.ld_name, B.ld_type, A.ld_write, 0, A.ld_security, A.ld_immutable, A.ld_delete,
-                        A.ld_rename, 0, 0, A.ld_sign, A.ld_archive, A.ld_workflow, A.ld_download,
-                        A.ld_calendar, A.ld_subscription, A.ld_print, A.ld_password, A.ld_move, A.ld_email, A.ld_automation,
-                        0, A.ld_readingreq, A.ld_read, A.ld_preview, A.ld_customid, A.ld_revision
-                   from ld_document_acl A, ld_group B
-                  where A.ld_docid = %d and B.ld_tenantid = %d
-                """.formatted(
-                        documentId, document.getTenantId()));
-        query.append(" and B.ld_deleted=0 and A.ld_groupid = B.ld_id order by B.ld_type asc, B.ld_name asc");
-
-        docDao.queryForResultSet(query.toString(), null, null, rows -> {
-            /*
-             * Iterate over records composing the response XML document
-             */
-            while (rows.next())
-                printACE(writer, rows, users);
-        });
+                  select A.ld_groupid, B.ld_name, B.ld_type, A.ld_write, 0, A.ld_security, A.ld_immutable, A.ld_delete,
+                         A.ld_rename, 0, 0, A.ld_sign, A.ld_archive, A.ld_workflow, A.ld_download,
+                         A.ld_calendar, A.ld_subscription, A.ld_print, A.ld_password, A.ld_move, A.ld_email, A.ld_automation,
+                         0, A.ld_readingreq, A.ld_read, A.ld_preview, A.ld_customid, A.ld_revision
+                    from ld_document_acl A, ld_group B
+                   where A.ld_docid = :documentId
+                         and B.ld_tenantid = :tenantId
+                         and B.ld_deleted = 0
+                         and A.ld_groupid = B.ld_id
+                order by B.ld_type asc, B.ld_name asc
+                 """,
+                Map.of("documentId", documentId, "tenantId", document.getTenantId()), null, rows -> {
+                    /*
+                     * Iterate over records composing the response XML document
+                     */
+                    while (rows.next())
+                        printACE(writer, rows, users);
+                });
 
         writer.write(LIST_CLOSED);
     }
@@ -205,25 +203,26 @@ public class AclDataServlet extends AbstractDataServlet {
         writer.write(LIST);
 
         // Prepare the query on the ACL in join with groups
-        StringBuilder query = new StringBuilder(
+        folderDao.queryForResultSet(
                 """
-                select A.ld_groupid, B.ld_name, B.ld_type, A.ld_write, A.ld_add, A.ld_security, A.ld_immutable, A.ld_delete,
-                       A.ld_rename, A.ld_import, A.ld_export, A.ld_sign, A.ld_archive, A.ld_workflow, A.ld_download,
-                       A.ld_calendar, A.ld_subscription, A.ld_print, A.ld_password, A.ld_move, A.ld_email, A.ld_automation,
-                       A.ld_store, A.ld_readingreq, A.ld_read, A.ld_preview, A.ld_customid, A.ld_revision
-                  from ld_folder_acl A, ld_group B
-                 where A.ld_folderid = %d and B.ld_tenantid = %d
-                """.formatted(
-                        ref.getId(), ref.getTenantId()));
-        query.append(" and B.ld_deleted=0 and A.ld_groupid = B.ld_id order by B.ld_type asc, B.ld_name asc");
-
-        folderDao.queryForResultSet(query.toString(), null, null, rows -> {
-            /*
-             * Iterate over records composing the response XML document
-             */
-            while (rows.next())
-                printACE(writer, rows, users);
-        });
+                         select A.ld_groupid, B.ld_name, B.ld_type, A.ld_write, A.ld_add, A.ld_security, A.ld_immutable, A.ld_delete,
+                         A.ld_rename, A.ld_import, A.ld_export, A.ld_sign, A.ld_archive, A.ld_workflow, A.ld_download,
+                         A.ld_calendar, A.ld_subscription, A.ld_print, A.ld_password, A.ld_move, A.ld_email, A.ld_automation,
+                         A.ld_store, A.ld_readingreq, A.ld_read, A.ld_preview, A.ld_customid, A.ld_revision
+                    from ld_folder_acl A, ld_group B
+                   where A.ld_folderid = :folderId
+                     and B.ld_tenantid = :tenantId
+                     and B.ld_deleted = 0
+                     and A.ld_groupid = B.ld_id
+                order by B.ld_type asc, B.ld_name asc
+                     """,
+                Map.of("folderId", ref.getId(), "tenantId", ref.getTenantId()), null, rows -> {
+                    /*
+                     * Iterate over records composing the response XML document
+                     */
+                    while (rows.next())
+                        printACE(writer, rows, users);
+                });
 
         writer.write(LIST_CLOSED);
     }
@@ -290,47 +289,48 @@ public class AclDataServlet extends AbstractDataServlet {
         writer.write(LIST);
 
         // Prepare the query on the menu ACL in join with groups
-        StringBuilder query = new StringBuilder(
+        noteDao.queryForResultSet(
                 """
-                   select A.ld_groupid, B.ld_name, B.ld_type, A.ld_read, A.ld_write, A.ld_delete, A.ld_security
-                     from ld_note_acl A, ld_group B where A.ld_noteid = %d
-                      and B.ld_deleted=0 and A.ld_groupid = B.ld_id and B.ld_tenantid = %d
-                    order by B.ld_type asc, B.ld_name asc
-                """.formatted(note.getId(), note.getTenantId()));
+                     select A.ld_groupid, B.ld_name, B.ld_type, A.ld_read, A.ld_write, A.ld_delete, A.ld_security
+                       from ld_note_acl A, ld_group B
+                      where A.ld_noteid = :noteId
+                        and B.ld_deleted = 0
+                        and A.ld_groupid = B.ld_id
+                        and B.ld_tenantid = :tenantId
+                   order by B.ld_type asc, B.ld_name asc
+                """, Map.of("noteId", note.getId(), "tenantId", note.getTenantId()), null, rows -> {
+                    /*
+                     * Iterate over records composing the response XML document
+                     */
+                    while (rows.next()) {
+                        long groupId = rows.getLong(1);
+                        String groupName = rows.getString(2);
+                        int groupType = rows.getInt(3);
+                        long userId = 0L;
+                        if (groupType == Group.Type.USER.ordinal() && groupName != null)
+                            userId = Long.parseLong(groupName.substring(groupName.lastIndexOf('_') + 1));
 
-        noteDao.queryForResultSet(query.toString(), null, null, rows -> {
-            /*
-             * Iterate over records composing the response XML document
-             */
-            while (rows.next()) {
-                long groupId = rows.getLong(1);
-                String groupName = rows.getString(2);
-                int groupType = rows.getInt(3);
-                long userId = 0L;
-                if (groupType == Group.Type.USER.ordinal() && groupName != null)
-                    userId = Long.parseLong(groupName.substring(groupName.lastIndexOf('_') + 1));
+                        writer.print(ACE);
+                        writer.print(String.format(ENTITY_ID, groupId));
 
-                writer.print(ACE);
-                writer.print(String.format(ENTITY_ID, groupId));
+                        if (groupType == Group.Type.DEFAULT.ordinal()) {
+                            writer.print(String.format(ENTITY, groupName));
+                            writer.print(AVATAR_GROUP_AVATAR);
+                        } else {
+                            writer.print(String.format(ENTITY, users.get(userId)));
+                            writer.print(String.format(AVATAR, userId));
+                        }
 
-                if (groupType == Group.Type.DEFAULT.ordinal()) {
-                    writer.print(String.format(ENTITY, groupName));
-                    writer.print(AVATAR_GROUP_AVATAR);
-                } else {
-                    writer.print(String.format(ENTITY, users.get(userId)));
-                    writer.print(String.format(AVATAR, userId));
-                }
+                        printPermission("read", writer, intToBoolean(rows.getInt(4)));
+                        printPermission(WRITE, writer, intToBoolean(rows.getInt(5)));
+                        printPermission("delete", writer, intToBoolean(rows.getInt(6)));
+                        printPermission("security", writer, intToBoolean(rows.getInt(7)));
 
-                printPermission("read", writer, intToBoolean(rows.getInt(4)));
-                printPermission(WRITE, writer, intToBoolean(rows.getInt(5)));
-                printPermission("delete", writer, intToBoolean(rows.getInt(6)));
-                printPermission("security", writer, intToBoolean(rows.getInt(7)));
+                        writer.print(String.format(TYPE, groupType));
 
-                writer.print(String.format(TYPE, groupType));
-
-                writer.print(ACE_CLOSED);
-            }
-        });
+                        writer.print(ACE_CLOSED);
+                    }
+                });
 
         writer.write(LIST_CLOSED);
     }

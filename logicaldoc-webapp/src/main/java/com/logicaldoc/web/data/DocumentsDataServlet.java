@@ -123,10 +123,14 @@ public class DocumentsDataServlet extends AbstractDataServlet {
         PrintWriter writer = response.getWriter();
         writer.write("<list>");
 
-        List<Long> bookmarks = dao.queryForList(
-                "select ld_docid from ld_bookmark where ld_type = %d and ld_deleted = 0 and ld_userid = %d"
-                        .formatted(Bookmark.Type.DOCUMENT.ordinal(), session.getUserId()),
-                Long.class);
+        List<Long> bookmarks = dao.queryForList("""
+                                                select ld_docid
+                                                  from ld_bookmark
+                                                 where ld_type = :type
+                                                   and ld_deleted = 0
+                                                   and ld_userid = :userId
+                                                """,
+                Map.of("type", Bookmark.Type.DOCUMENT.ordinal(), "userId", session.getUserId()), Long.class, null);
 
         // The list of documents to be returned
         List<Document> documentsInCurrentPage = new ArrayList<>();
@@ -491,8 +495,7 @@ public class DocumentsDataServlet extends AbstractDataServlet {
                                                                 and ld_read = 0
                                                                 and ld_groupId in(""");
         forbiddenDocsQuery.append(groupIdsString);
-        forbiddenDocsQuery.append(") and ld_folderid = ");
-        forbiddenDocsQuery.append(Long.toString(folderId));
+        forbiddenDocsQuery.append(") and ld_folderid = %d".formatted(folderId));
 
         return docDao.queryForList(forbiddenDocsQuery.toString(), Long.class);
     }

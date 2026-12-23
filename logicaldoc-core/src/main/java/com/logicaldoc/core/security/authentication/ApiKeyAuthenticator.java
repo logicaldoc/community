@@ -1,6 +1,5 @@
 package com.logicaldoc.core.security.authentication;
 
-import java.security.NoSuchAlgorithmException;
 import java.util.Date;
 import java.util.Map;
 
@@ -52,7 +51,7 @@ public class ApiKeyAuthenticator extends DefaultAuthenticator {
             // Update the last used
             apiKeyDAO.jdbcUpdate("update ld_apikey set ld_lastused = :now where ld_id = :id",
                     Map.of("now", new Date(), "id", apiKey.getId()));
-        } catch (PersistenceException | NoSuchAlgorithmException e) {
+        } catch (PersistenceException e) {
             throw new AuthenticationException(this, "dataerror", e);
         }
 

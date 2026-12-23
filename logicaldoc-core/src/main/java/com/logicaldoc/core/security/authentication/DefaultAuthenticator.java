@@ -1,6 +1,5 @@
 package com.logicaldoc.core.security.authentication;
 
-import java.security.NoSuchAlgorithmException;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -16,7 +15,7 @@ import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.User.Type;
 import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.security.user.UserSource;
-import com.logicaldoc.util.crypt.Encrypter;
+import com.logicaldoc.util.encryption.PasswordEncoder;
 import com.logicaldoc.util.spring.Context;
 
 import jakarta.annotation.Resource;
@@ -55,23 +54,23 @@ public class DefaultAuthenticator extends AbstractAuthenticator {
             throw new AccountNotFoundException();
 
         // Check the password match with one of the current or legacy algorithm
-        String test = null;
-        try {
-            test = Encrypter.encodeSHA256(password);
-        } catch (NoSuchAlgorithmException e) {
-            log.error(e.getMessage(), e);
-        }
-
-        if (user.getPassword() == null || !user.getPassword().equals(test))
+        String storedHash = user.getPassword();
+        if (!PasswordEncoder.matches(password, storedHash))
             throw new WrongPasswordException(this);
 
-        try {
-            user.setDecodedPassword(password);
-        } catch (NoSuchAlgorithmException e) {
-            log.error(e.getMessage(), e);
-        }
-
         validateUser(user);
+
+        if (PasswordEncoder.needsUpgrade(storedHash)) {
+            log.debug("User {} needs upgrading password", username);
+            try {
+                User usr = userDAO.getUser(username, true);
+                usr.setDecodedPassword(password);
+                user = usr;
+                log.debug("Password upgraded for user {}", username);
+            } catch (PersistenceException e) {
+                log.error(e.getMessage(), e);
+            }
+        }
 
         return user;
     }

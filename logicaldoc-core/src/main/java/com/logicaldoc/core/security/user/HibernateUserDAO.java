@@ -39,6 +39,7 @@ import com.logicaldoc.core.security.user.User.Type;
 import com.logicaldoc.i18n.I18N;
 import com.logicaldoc.util.StringUtil;
 import com.logicaldoc.util.config.ContextProperties;
+import com.logicaldoc.util.encryption.PasswordEncoder;
 import com.logicaldoc.util.html.HTMLSanitizer;
 import com.logicaldoc.util.plugin.PluginRegistry;
 import com.logicaldoc.util.security.PasswordCriteria;
@@ -228,9 +229,11 @@ public class HibernateUserDAO extends HibernatePersistentObjectDAO<User> impleme
         if (enforce < 1)
             return;
 
-        PasswordHistory hist = passwordHistoryDAO.findByUserIdAndPassword(user.getId(), user.getPassword(), enforce);
-        if (hist != null)
-            throw new PasswordAlreadyUsedException(hist.getDate());
+        PasswordHistory lastUsage = passwordHistoryDAO.findByUserId(user.getId(), null).stream()
+                .filter(h -> PasswordEncoder.matches(user.getDecodedPassword(), h.getPassword())).findFirst()
+                .orElse(null);
+        if (lastUsage != null)
+            throw new PasswordAlreadyUsedException(lastUsage.getDate());
     }
 
     @Override

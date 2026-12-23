@@ -1,7 +1,6 @@
 package com.logicaldoc.core.security.user;
 
 import java.io.Serializable;
-import java.security.NoSuchAlgorithmException;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -17,7 +16,7 @@ import org.slf4j.LoggerFactory;
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.PersistentObject;
 import com.logicaldoc.util.LocaleUtil;
-import com.logicaldoc.util.crypt.Encrypter;
+import com.logicaldoc.util.encryption.PasswordEncoder;
 import com.logicaldoc.util.spring.Context;
 
 import jakarta.persistence.Cacheable;
@@ -54,10 +53,12 @@ public class User extends PersistentObject implements Serializable {
 
     private static final long serialVersionUID = 8093874904302301983L;
 
-    @Column(name = "ld_type", nullable = false) @Enumerated(EnumType.ORDINAL)
+    @Column(name = "ld_type", nullable = false)
+    @Enumerated(EnumType.ORDINAL)
     private Type type = Type.DEFAULT;
 
-    @Column(name = "ld_source", nullable = false) @Enumerated(EnumType.ORDINAL)
+    @Column(name = "ld_source", nullable = false)
+    @Enumerated(EnumType.ORDINAL)
     private UserSource source = UserSource.DEFAULT;
 
     @Column(name = "ld_username", length = 255, nullable = false)
@@ -133,13 +134,15 @@ public class User extends PersistentObject implements Serializable {
     @Transient
     private String impersonator = null;
 
-    @JdbcTypeCode(SqlTypes.INTEGER) @Column(name = "ld_enabled", nullable = false)
+    @JdbcTypeCode(SqlTypes.INTEGER)
+    @Column(name = "ld_enabled", nullable = false)
     private boolean enabled = true;
 
     /**
      * If the users must confirm changes in the legals or not
      */
-    @JdbcTypeCode(SqlTypes.INTEGER) @Column(name = "ld_legals", nullable = false)
+    @JdbcTypeCode(SqlTypes.INTEGER)
+    @Column(name = "ld_legals", nullable = false)
     private boolean legals = false;
 
     /**
@@ -151,13 +154,15 @@ public class User extends PersistentObject implements Serializable {
     /**
      * If the password expires or not
      */
-    @JdbcTypeCode(SqlTypes.INTEGER) @Column(name = "ld_passwordexpires", nullable = false)
+    @JdbcTypeCode(SqlTypes.INTEGER)
+    @Column(name = "ld_passwordexpires", nullable = false)
     private boolean passwordExpires = false;
 
     /**
      * If the password already expired
      */
-    @JdbcTypeCode(SqlTypes.INTEGER) @Column(name = "ld_passwordexpired", nullable = false)
+    @JdbcTypeCode(SqlTypes.INTEGER)
+    @Column(name = "ld_passwordexpired", nullable = false)
     private boolean passwordExpired = false;
 
     /**
@@ -260,14 +265,18 @@ public class User extends PersistentObject implements Serializable {
     /**
      * If the system must forbid the login outside the working time
      */
-    @JdbcTypeCode(SqlTypes.INTEGER) @Column(name = "ld_enforcewrktime", nullable = false)
+    @JdbcTypeCode(SqlTypes.INTEGER)
+    @Column(name = "ld_enforcewrktime", nullable = false)
     private boolean enforceWorkingTime = false;
 
     /**
      * Maximum number of inactivity days after which the account gets disabled.
-     * Possible values are: <ul> <li>null: the general setting is used
-     * instead</li> <li>&lt;=0: no checks will be done for this user</li>
-     * <li>&gt;0: number of maximum inactivity days</li> </ul>
+     * Possible values are:
+     * <ul>
+     * <li>null: the general setting is used instead</li>
+     * <li>&lt;=0: no checks will be done for this user</li>
+     * <li>&gt;0: number of maximum inactivity days</li>
+     * </ul>
      */
     @Column(name = "ld_maxinactivity")
     private Integer maxInactivity;
@@ -483,15 +492,14 @@ public class User extends PersistentObject implements Serializable {
      * Sets the password and encode it
      * 
      * @param pwd The password in readable format
-     * @throws NoSuchAlgorithmException Crypting error
      */
-    public void setDecodedPassword(String pwd) throws NoSuchAlgorithmException {
+    public void setDecodedPassword(String pwd) {
         if (StringUtils.isEmpty(pwd))
-            throw new NoSuchAlgorithmException("Password cannot be empty");
+            throw new IllegalArgumentException("Password cannot be empty");
         decodedPassword = pwd;
-        password = Encrypter.encodeSHA256(pwd);
+        password = PasswordEncoder.encode(pwd);
         if (StringUtils.isEmpty(password))
-            throw new NoSuchAlgorithmException("Password cannot be empty");
+            throw new IllegalArgumentException("Password cannot be empty");
     }
 
     public void setName(String name) {

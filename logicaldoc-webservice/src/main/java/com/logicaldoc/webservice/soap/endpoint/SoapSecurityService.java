@@ -22,7 +22,7 @@ import com.logicaldoc.core.security.user.UserDAO;
 import com.logicaldoc.core.security.user.UserEvent;
 import com.logicaldoc.core.security.user.UserHistory;
 import com.logicaldoc.core.security.user.WorkingTime;
-import com.logicaldoc.util.crypt.Encrypter;
+import com.logicaldoc.util.encryption.PasswordEncoder;
 import com.logicaldoc.webservice.AbstractService;
 import com.logicaldoc.webservice.WebserviceException;
 import com.logicaldoc.webservice.model.WSGroup;
@@ -303,9 +303,8 @@ public class SoapSecurityService extends AbstractService implements SecurityServ
             if (user == null)
                 throw new WebserviceException("User %d not found".formatted(userId));
 
-            if (oldPassword != null && !Encrypter.encodeSHA256(oldPassword).equals(user.getPassword())) {
+            if (oldPassword != null && !PasswordEncoder.matches(oldPassword, user.getPassword()))
                 return 1;
-            }
 
             UserHistory history = null;
             // The password was changed

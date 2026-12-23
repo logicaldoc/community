@@ -3,7 +3,6 @@ package com.logicaldoc.core.document;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.security.NoSuchAlgorithmException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.text.DecimalFormat;
@@ -49,7 +48,6 @@ import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.TenantDAO;
-import com.logicaldoc.core.security.authentication.PasswordWeakException;
 import com.logicaldoc.core.security.authorization.PermissionException;
 import com.logicaldoc.core.security.menu.Menu;
 import com.logicaldoc.core.security.menu.MenuDAO;
@@ -66,6 +64,7 @@ import com.logicaldoc.util.Pair;
 import com.logicaldoc.util.concurrent.FutureValue;
 import com.logicaldoc.util.concurrent.SerialFuture;
 import com.logicaldoc.util.config.ContextProperties;
+import com.logicaldoc.util.encryption.PasswordEncoder;
 import com.logicaldoc.util.html.HTMLSanitizer;
 import com.logicaldoc.util.io.FileUtil;
 import com.logicaldoc.util.spring.Context;
@@ -1544,18 +1543,23 @@ public class DocumentManager {
     }
 
     /**
-     * Utility method used to declare that: <ol> <li>the document must be taken
-     * into consideration by the indexer (status =
-     * {@link IndexingStatus#TO_INDEX} .</li> <li>the document must be taken
-     * into consideration by the indexer for the metadata only(status =
-     * {@link IndexingStatus#TO_INDEX_METADATA}.</li> <li>the document must not
-     * be taken into consideration by the indexer (status =
-     * {@link IndexingStatus#SKIP}). If the document was previously indexed it
-     * is removed from the index.</li> </ol>
+     * Utility method used to declare that:
+     * <ol>
+     * <li>the document must be taken into consideration by the indexer (status
+     * = {@link IndexingStatus#TO_INDEX} .</li>
+     * <li>the document must be taken into consideration by the indexer for the
+     * metadata only(status = {@link IndexingStatus#TO_INDEX_METADATA}.</li>
+     * <li>the document must not be taken into consideration by the indexer
+     * (status = {@link IndexingStatus#SKIP}). If the document was previously
+     * indexed it is removed from the index.</li>
+     * </ol>
      * 
-     * Status: <ol> <li>{@link IndexingStatus#TO_INDEX}</li>
+     * Status:
+     * <ol>
+     * <li>{@link IndexingStatus#TO_INDEX}</li>
      * <li>{@link IndexingStatus#TO_INDEX_METADATA}</li>
-     * <li>{@link IndexingStatus#SKIP}</li> </ol>
+     * <li>{@link IndexingStatus#SKIP}</li>
+     * </ol>
      * 
      * @param doc The document for which will be changed the indexer status.
      * @param status The new document indexer status.
@@ -1823,11 +1827,7 @@ public class DocumentManager {
             dummy.setUsername("dummy");
             dummy.setTenantId(transaction.getTenantId());
             dummy.setLocale(Locale.ENGLISH);
-            try {
-                dummy.setDecodedPassword(ticket.getDecodedPassword());
-            } catch (NoSuchAlgorithmException e) {
-                throw new PasswordWeakException(List.of(e.getMessage()));
-            }
+            dummy.setDecodedPassword(ticket.getDecodedPassword());
             UserDAO.get().checkPasswordCompliance(dummy);
         }
 
@@ -1871,12 +1871,23 @@ public class DocumentManager {
             return session.getUnprotectedDocs().get(docId).equals(password);
         try {
             Document doc = documentDAO.findDocument(docId);
-            if (!doc.isPasswordProtected())
-                return true;
-
             boolean granted = doc.isGranted(password);
-            if (granted)
+            if (granted) {
                 session.getUnprotectedDocs().put(docId, password);
+
+                if (PasswordEncoder.needsUpgrade(doc.getPassword())) {
+                    log.debug("Document {} needs upgrading password", doc);
+                    try {
+                        doc = documentDAO.findDocument(docId, true);
+                        doc.setDecodedPassword(password);
+                        documentDAO.store(doc);
+                        log.debug("Password upgraded for document {}", doc);
+                    } catch (PersistenceException e) {
+                        log.error(e.getMessage(), e);
+                    }
+                }
+            }
+
             return granted;
         } catch (PersistenceException e) {
             log.error(e.getMessage(), e);

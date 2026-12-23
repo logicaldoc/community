@@ -41,23 +41,28 @@ public class BookmarksDataServlet extends AbstractDataServlet {
 		/*
 		 * Search for documents first.
 		 */
-		String query = """ 
-                       select A.id, A.fileType, A.title, A.description, A.position, A.userId, A.targetId, A.type, B.folder.id, B.color 
-                         from Bookmark A, Document B 
-                        where A.type = %d and A.deleted = 0 and B.deleted = 0 
-                          and A.targetId = B.id and A.userId = %d
-                       """.formatted(Bookmark.Type.DOCUMENT.ordinal(), session.getUserId());
-		records.addAll(dao.findByQuery(query, (Map<String, Object>) null, null));
+		records.addAll(dao.findByQuery(""" 
+                select A.id, A.fileType, A.title, A.description, A.position, A.userId, A.targetId, A.type, B.folder.id, B.color 
+                  from Bookmark A, Document B 
+                 where A.type = :type 
+                   and A.deleted = 0 
+                   and B.deleted = 0 
+                   and A.targetId = B.id 
+                   and A.userId = :userId
+              """, Map.of("type", Bookmark.Type.DOCUMENT.ordinal(), "userId", session.getUserId()), null));
 
 		/*
 		 * Than for folders
 		 */
-		query = """
+		records.addAll(dao.findByQuery("""
                 select A.id, A.fileType, A.title, A.description, A.position, A.userId, A.targetId, A.type, A.targetId, B.color
-                  from Bookmark A, Folder B where A.targetId = B.id and A.type = %d and A.deleted = 0 
-                   and A.userId = %d
-                """.formatted(Bookmark.Type.FOLDER.ordinal(), session.getUserId());
-		records.addAll(dao.findByQuery(query, (Map<String, Object>) null, null));
+                  from Bookmark A, Folder B 
+                 where A.targetId = B.id 
+                   and A.type = :type 
+                   and A.deleted = 0
+                   and B.deleted = 0 
+                   and A.userId = :userId
+              """, Map.of("type", Bookmark.Type.FOLDER.ordinal(), "userId", session.getUserId()), null));
 
 		/*
 		 * Iterate over records composing the response XML document

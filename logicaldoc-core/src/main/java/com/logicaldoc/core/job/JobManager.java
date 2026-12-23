@@ -95,8 +95,8 @@ public class JobManager {
         else
             dictionary = new HashMap<>(dictionary);
 
-        dictionary.computeIfAbsent(TENANT_ID, k -> job.getTenantId());
-        dictionary.computeIfAbsent(JOB, k -> job);
+        dictionary.computeIfAbsent(TENANT_ID, _ -> job.getTenantId());
+        dictionary.computeIfAbsent(JOB, _ -> job);
 
         JobKey jobKey = JobKey.jobKey(job.getName(), job.getGroup());
         JobDetail jobDetail = scheduler.getJobDetail(jobKey);
@@ -131,40 +131,42 @@ public class JobManager {
     }
 
     private Trigger prepareTrigger(AbstractJob job, Object triggerSpec, Map<Object, Map<String, Object>> triggersMap) {
-		if (!triggersMap.get(triggerSpec).containsKey(TENANT_ID))
-			triggersMap.get(triggerSpec).put(TENANT_ID, job.getTenantId());
+        if (!triggersMap.get(triggerSpec).containsKey(TENANT_ID))
+            triggersMap.get(triggerSpec).put(TENANT_ID, job.getTenantId());
 
-		return switch (triggerSpec) {
-		case Date dateSpec -> {
-			// The job must be fired on a specific data
-			SimpleScheduleBuilder schedule = SimpleScheduleBuilder.simpleSchedule();
-			if (MISSFIRE_RUNNOW.equals(getMissfireInstruction(job.getGroup())))
-				schedule = schedule.withMisfireHandlingInstructionFireNow();
-			else
-				schedule = schedule.withMisfireHandlingInstructionIgnoreMisfires();
+        return switch (triggerSpec) {
+            case Date dateSpec -> {
+                // The job must be fired on a specific data
+                SimpleScheduleBuilder schedule = SimpleScheduleBuilder.simpleSchedule();
+                if (MISSFIRE_RUNNOW.equals(getMissfireInstruction(job.getGroup())))
+                    schedule = schedule.withMisfireHandlingInstructionFireNow();
+                else
+                    schedule = schedule.withMisfireHandlingInstructionIgnoreMisfires();
 
-			SimpleDateFormat df = new SimpleDateFormat("yyyyMMdd_HHmmss");
-			yield TriggerBuilder.newTrigger().withIdentity("%s-%s".formatted(job.getName(), df.format(triggerSpec)), job.getGroup())
-					.usingJobData(new JobDataMap(triggersMap.get(triggerSpec))).startAt(dateSpec).withSchedule(schedule)
-					.build();
-		}
-		case String cronSpec -> {
-			// The job must be fired on a specific data
-			CronScheduleBuilder schedule = CronScheduleBuilder.cronSchedule(cronSpec);
-			if (MISSFIRE_RUNNOW.equals(getMissfireInstruction(job.getGroup())))
-				schedule = schedule.withMisfireHandlingInstructionFireAndProceed();
-			else
-				schedule = schedule.withMisfireHandlingInstructionDoNothing();
+                SimpleDateFormat df = new SimpleDateFormat("yyyyMMdd_HHmmss");
+                yield TriggerBuilder.newTrigger()
+                        .withIdentity("%s-%s".formatted(job.getName(), df.format(triggerSpec)), job.getGroup())
+                        .usingJobData(new JobDataMap(triggersMap.get(triggerSpec))).startAt(dateSpec)
+                        .withSchedule(schedule).build();
+            }
+            case String cronSpec -> {
+                // The job must be fired on a specific data
+                CronScheduleBuilder schedule = CronScheduleBuilder.cronSchedule(cronSpec);
+                if (MISSFIRE_RUNNOW.equals(getMissfireInstruction(job.getGroup())))
+                    schedule = schedule.withMisfireHandlingInstructionFireAndProceed();
+                else
+                    schedule = schedule.withMisfireHandlingInstructionDoNothing();
 
-			yield TriggerBuilder.newTrigger().withIdentity("%s-%s".formatted(job.getName(), triggerSpec), job.getGroup())
-					.usingJobData(new JobDataMap(triggersMap.get(triggerSpec))).withSchedule(schedule).build();
-		}
-		default -> {
-			log.warn("Skipping trigger {} because not a string nor a date", triggerSpec);
-			yield null;
-		}
-		};
-	}
+                yield TriggerBuilder.newTrigger()
+                        .withIdentity("%s-%s".formatted(job.getName(), triggerSpec), job.getGroup())
+                        .usingJobData(new JobDataMap(triggersMap.get(triggerSpec))).withSchedule(schedule).build();
+            }
+            default -> {
+                log.warn("Skipping trigger {} because not a string nor a date", triggerSpec);
+                yield null;
+            }
+        };
+    }
 
     /**
      * What policy to use in case of missfire

@@ -5,7 +5,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
-import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 
 import org.apache.commons.lang.StringUtils;
@@ -25,7 +24,7 @@ import com.logicaldoc.core.store.StoreResource;
 import com.logicaldoc.core.ticket.Ticket;
 import com.logicaldoc.core.ticket.TicketDAO;
 import com.logicaldoc.util.MimeType;
-import com.logicaldoc.util.crypt.Encrypter;
+import com.logicaldoc.util.encryption.PasswordEncoder;
 import com.logicaldoc.util.io.FileUtil;
 import com.logicaldoc.util.spring.Context;
 import com.logicaldoc.web.util.ServletUtil;
@@ -127,12 +126,8 @@ public class TicketDownload extends HttpServlet {
         if (StringUtils.isNotEmpty(ticket.getPassword())) {
             String password = getPasswordInRequest(request);
             if (StringUtils.isNotEmpty(password)) {
-                try {
-                    if (!Encrypter.encodeSHA256(password).equals(ticket.getPassword()))
-                        throw new IOException("Wrong password");
-                } catch (NoSuchAlgorithmException e) {
-                    throw new IOException(e);
-                }
+                if (!PasswordEncoder.matches(password, ticket.getPassword()))
+                    throw new IOException("Wrong password");
             } else {
                 response.setHeader("WWW-Authenticate", "Basic realm=\"Ticket %s\"".formatted(ticket.getTicketId()));
                 response.sendError(401, "Unauthorized");

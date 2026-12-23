@@ -1,26 +1,24 @@
-package com.logicaldoc.util.crypt;
+package com.logicaldoc.util.encryption;
 
 import static org.junit.Assert.assertNotEquals;
 
 import org.junit.Test;
 
-import com.logicaldoc.util.crypt.Encrypter.EncryptionException;
-
 import junit.framework.TestCase;
 
 /**
- * Test case for {@link Encrypter}
+ * Test case for {@link Encryption}
  * 
  * @author Marco Meschieri - LogicalDOC
- * @since <product_release>
+ * @since 9.3.2
  */
-public class EncrypterTest extends TestCase {
+public class EncryptionTest extends TestCase {
 
-    private Encrypter testSubject;
+    private Encryption testSubject;
 
     @Override
     protected void setUp() throws EncryptionException {
-        testSubject = new Encrypter("9J850QhmZwz-Y*L)-.0g]Z&R,7I2d1f/");
+        testSubject = new Encryption("9J850QhmZwz-Y*L)-.0g]Z&R,7I2d1f/");
     }
 
     @Test

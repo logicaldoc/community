@@ -1,4 +1,4 @@
-package com.logicaldoc.util.crypt;
+package com.logicaldoc.util.encryption;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -27,9 +27,9 @@ import com.logicaldoc.util.spring.Context;
  * Utility class to encrypt/decrypt strings
  * 
  * @author Marco Meschieri - LogicalDOC
- * @since 6.5
+ * @since 9.3.2
  */
-public class Encrypter {
+public class Encryption {
 
     private static final int PBKDF2_ITERATIONS = 310_000;
 
@@ -39,7 +39,7 @@ public class Encrypter {
 
     private static final int IV_LENGTH = 12;
 
-    private static volatile Encrypter instance;
+    private static volatile Encryption instance;
 
     private final String encryptionKey;
 
@@ -52,12 +52,12 @@ public class Encrypter {
      * 
      * @throws EncryptionException error retrieving the encryption key
      */
-    public static Encrypter get() throws EncryptionException {
+    public static Encryption get() throws EncryptionException {
         if (instance == null) {
-            synchronized (Encrypter.class) {
+            synchronized (Encryption.class) {
                 if (instance == null)
                     try {
-                        instance = new Encrypter();
+                        instance = new Encryption();
                     } catch (Exception e) {
                         throw new EncryptionException(e);
                     }
@@ -72,7 +72,7 @@ public class Encrypter {
      * 
      * @throws IOException error retrieving the encryption key
      */
-    private Encrypter() throws IOException {
+    private Encryption() throws IOException {
         this(Context.get() != null ? Context.get().getConfig().getString("encryption.key")
                 : new ContextProperties().getString("encryption.key"));
     }
@@ -83,7 +83,7 @@ public class Encrypter {
      * 
      * @param encryptionKey The encryption key to use
      */
-    public Encrypter(String encryptionKey) {
+    public Encryption(String encryptionKey) {
         this.encryptionKey = encryptionKey;
     }
 
@@ -176,36 +176,6 @@ public class Encrypter {
             // Clear password from memory
             if (spec != null)
                 spec.clearPassword();
-        }
-    }
-
-    /**
-     * This method encodes a given string using the SHA-256 algorithm
-     * 
-     * @param original String to encode
-     * 
-     * @return Encoded string
-     * 
-     * @throws NoSuchAlgorithmException encrypting exception
-     */
-    public static String encodeSHA256(String original) throws NoSuchAlgorithmException {
-        StringBuilder copy = new StringBuilder();
-
-        MessageDigest md = MessageDigest.getInstance("SHA-256");
-        byte[] digest = md.digest(original.getBytes(StandardCharsets.UTF_8));
-
-        for (int i = 0; i < digest.length; i++) {
-            copy.append(String.format("%02X", digest[i]));
-        }
-
-        return copy.toString();
-    }
-
-    public static class EncryptionException extends Exception {
-        private static final long serialVersionUID = 1L;
-
-        public EncryptionException(Throwable t) {
-            super(t);
         }
     }
 }
