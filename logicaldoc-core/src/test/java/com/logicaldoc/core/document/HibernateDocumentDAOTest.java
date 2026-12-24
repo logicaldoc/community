@@ -958,6 +958,25 @@ public class HibernateDocumentDAOTest extends AbstractCoreTestCase {
     }
 
     @Test
+    public void testDocumentPolicyWithoutPermissionsOverridesFolder() throws PersistenceException {
+        // The user 4 (not an administrator) inherits the folder permissions of group 2
+        assertTrue(testSubject.isDownloadAllowed(9L, 4L));
+
+        // A document policy that grants nothing to a group of the user
+        testSubject.jdbcUpdate("""
+                               insert into ld_document_acl(ld_docid, ld_groupid, ld_read, ld_preview, ld_write, ld_security,
+                                      ld_immutable, ld_delete, ld_rename, ld_sign, ld_archive, ld_workflow, ld_download,
+                                      ld_calendar, ld_subscription, ld_print, ld_password, ld_move, ld_email, ld_automation,
+                                      ld_readingreq, ld_customid, ld_revision)
+                               values (9,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0)
+                               """);
+
+        assertEquals(Collections.emptySet(), testSubject.getAllowedPermissions(9L, 4L));
+        assertFalse(testSubject.isReadAllowed(9L, 4L));
+        assertFalse(testSubject.isDownloadAllowed(9L, 4L));
+    }
+
+    @Test
     public void testApplyParentFolderSecurity() throws PersistenceException {
         Document doc = testSubject.findById(1L, true);
         assertTrue(doc.getAccessControlList().isEmpty());
