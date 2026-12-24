@@ -196,13 +196,6 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
         if (computePath)
             guiFolder.setPathExtended(FolderDAO.get().computePathExtended(folder.getId()));
 
-        if (guiFolder.isWorkspace()) {
-            SequenceDAO seqDao = SequenceDAO.get();
-            guiFolder.setDocuments(seqDao.getCurrentValue("wsdocs", folder.getId(), folder.getTenantId()));
-            guiFolder.setPages(seqDao.getCurrentValue("wspages", folder.getId(), folder.getTenantId()));
-            guiFolder.setStorage(seqDao.getCurrentValue("wssize", folder.getId(), folder.getTenantId()));
-        }
-
         if (folder.getSecurityRef() != null) {
             GUIFolder secRef = new GUIFolder();
             secRef.setId(folder.getSecurityRef());
@@ -229,7 +222,7 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
         checkPermission(Permission.READ, session.getUser(), folderId);
         try {
             long[] docs = countDocsInTree(folderId, session.getUser());
-            return Arrays.asList(docs[0], countSubfoldersInTree(folderId), docs[1]);
+            return Arrays.asList(docs[0], countSubfoldersInTree(folderId, session.getUser()), docs[1]);
         } catch (PersistenceException e) {
             return throwServerException(session, log, e);
         }
@@ -259,7 +252,7 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
                                      and D.ld_folderid = F.ld_id
                                      and (F.ld_id = :folderId or F.ld_path like :path)
                                      and not ld_status = :status
-                              """ + hiddenDocumentsFilter(user), Map.of("folderId", folderId, "path", "%s/%%".formatted(pathPrefix), "status",
+                              """ + hiddenDocumentsFilter(user) + inaccessibleFoldersFilter(user), Map.of("folderId", folderId, "path", "%s/%%".formatted(pathPrefix), "status",
                 DocumentStatus.ARCHIVED.ordinal()), null, rows -> {
                     if (rows.next()) {
                         stats[0] = rows.getLong(1);
@@ -269,13 +262,34 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
         return stats;
     }
 
-    private static long countSubfoldersInTree(long folderId) throws PersistenceException {
+    private static long countSubfoldersInTree(long folderId, User user) throws PersistenceException {
         FolderDAO dao = FolderDAO.get();
         Folder root = dao.findById(folderId);
         String pathPrefix = root.getPath();
 
-        return dao.queryForLong("select count(ld_id) from ld_folder where ld_deleted=0 and (ld_parentid=" + folderId
-                + " or ld_path like '" + pathPrefix + "/%')");
+        return dao.queryForLong(
+                "select count(F.ld_id) from ld_folder F where F.ld_deleted = 0 and (F.ld_parentid = :folderId or F.ld_path like :path)"
+                        + inaccessibleFoldersFilter(user),
+                Map.of("folderId", folderId, "path", "%s/%%".formatted(pathPrefix)));
+    }
+
+    /**
+     * Builds the condition that excludes the folders the user cannot read,
+     * taking into account the security references. The query must use the alias
+     * F for the folders table.
+     * 
+     * @param user the current user
+     * 
+     * @return the condition to append to the query, empty for administrators
+     */
+    private static String inaccessibleFoldersFilter(User user) {
+        if (user.isAdmin())
+            return "";
+
+        return (" and coalesce(F.ld_securityref, F.ld_id) in (select FA.ld_folderid from ld_folder_acl FA where"
+                + " FA.ld_read = 1"
+                + " and FA.ld_groupid in (select UG.ld_groupid from ld_usergroup UG where UG.ld_userid = %d))")
+                        .formatted(user.getId());
     }
 
     private static int countDirectDocs(long folderId, User user) throws PersistenceException {
@@ -335,6 +349,7 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
             if (test.getFoldRef() != null) {
                 folder = dao.findById(test.getFoldRef(), true);
                 guiFolder = fromFolder(folder, computePath);
+                setWorkspaceCounters(session, folder, guiFolder);
 
                 // The alias rewrite some properties
                 guiFolder.setName(test.getName());
@@ -350,6 +365,7 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
             } else {
                 folder = test;
                 guiFolder = fromFolder(folder, computePath);
+                setWorkspaceCounters(session, folder, guiFolder);
             }
 
             setAllowedPermissions(session, folderId, guiFolder);
@@ -367,6 +383,21 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
             log.error(e.getMessage(), e);
         }
         return null;
+    }
+
+    /**
+     * The workspace counters include documents and folders that a user may not be
+     * allowed to see, so they are sent to administrators only.
+     */
+    private static void setWorkspaceCounters(Session session, Folder folder, GUIFolder guiFolder)
+            throws PersistenceException {
+        if (session == null || !session.getUser().isAdmin() || !guiFolder.isWorkspace())
+            return;
+
+        SequenceDAO seqDao = SequenceDAO.get();
+        guiFolder.setDocuments(seqDao.getCurrentValue("wsdocs", folder.getId(), folder.getTenantId()));
+        guiFolder.setPages(seqDao.getCurrentValue("wspages", folder.getId(), folder.getTenantId()));
+        guiFolder.setStorage(seqDao.getCurrentValue("wssize", folder.getId(), folder.getTenantId()));
     }
 
     private void setSecurityRef(Session session, Folder test, GUIFolder guiFolder) throws ServerException {
