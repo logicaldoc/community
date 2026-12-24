@@ -38,6 +38,7 @@ import com.logicaldoc.core.metadata.TemplateDAO;
 import com.logicaldoc.core.security.Permission;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.authorization.PermissionException;
+import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.sequence.SequenceDAO;
 import com.logicaldoc.gui.common.client.AccessDeniedException;
 import com.logicaldoc.gui.common.client.Constants;
@@ -225,8 +226,9 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
     @Override
     public List<Long> computeStats(long folderId) throws ServerException {
         Session session = validateSession();
+        checkPermission(Permission.READ, session.getUser(), folderId);
         try {
-            long[] docs = countDocsInTree(folderId);
+            long[] docs = countDocsInTree(folderId, session.getUser());
             return Arrays.asList(docs[0], countSubfoldersInTree(folderId), docs[1]);
         } catch (PersistenceException e) {
             return throwServerException(session, log, e);
@@ -237,13 +239,14 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
      * Counts the documents inside a tree and also calculate the total size
      * 
      * @param folderId identifier of the tree's root
+     * @param user the current user, documents hidden to him are not counted
      * 
      * @return first element is the documents count, second element is the total
      *         size
      * 
      * @throws PersistenceException Error in the database layer
      */
-    private static long[] countDocsInTree(long folderId) throws PersistenceException {
+    private static long[] countDocsInTree(long folderId, User user) throws PersistenceException {
         FolderDAO dao = FolderDAO.get();
         Folder root = dao.findById(folderId);
         String pathPrefix = root.getPath();
@@ -256,7 +259,7 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
                                      and D.ld_folderid = F.ld_id
                                      and (F.ld_id = :folderId or F.ld_path like :path)
                                      and not ld_status = :status
-                              """, Map.of("folderId", folderId, "path", "%s/%%".formatted(pathPrefix), "status",
+                              """ + hiddenDocumentsFilter(user), Map.of("folderId", folderId, "path", "%s/%%".formatted(pathPrefix), "status",
                 DocumentStatus.ARCHIVED.ordinal()), null, rows -> {
                     if (rows.next()) {
                         stats[0] = rows.getLong(1);
@@ -276,11 +279,28 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
                 Map.of("folderId", folderId, "pathPrefix", "%s/%%".formatted(pathPrefix)));
     }
 
-    private static int countDirectDocs(long folderId) throws PersistenceException {
+    private static int countDirectDocs(long folderId, User user) throws PersistenceException {
         FolderDAO dao = FolderDAO.get();
-        return dao.queryForInt(
-                "select count(ld_id) from ld_document where ld_deleted = 0 and ld_folderid = :folderId and not ld_status = :status",
-                Map.of("folderId", folderId, "status", DocumentStatus.ARCHIVED.ordinal()));
+        return dao.queryForInt("select count(D.ld_id) from ld_document D where D.ld_deleted=0 and D.ld_folderid="
+                + folderId + " and not D.ld_status=" + DocumentStatus.ARCHIVED.ordinal() + hiddenDocumentsFilter(user));
+    }
+
+    /**
+     * Builds the condition that excludes the documents the user cannot see
+     * because of the document-level security. The query must use the alias D
+     * for the documents table.
+     * 
+     * @param user the current user
+     * 
+     * @return the condition to append to the query, empty for administrators
+     */
+    private static String hiddenDocumentsFilter(User user) {
+        if (user.isAdmin())
+            return "";
+
+        return (" and not exists (select 1 from ld_document_acl A where A.ld_docid = D.ld_id and A.ld_read = 0"
+                + " and A.ld_groupid in (select G.ld_groupid from ld_usergroup G where G.ld_userid = %d))")
+                        .formatted(user.getId());
     }
 
     private static int countDirectSubfolders(long folderId) throws PersistenceException {
@@ -411,7 +431,7 @@ public class FolderServiceImpl extends AbstractRemoteService implements FolderSe
 
         try {
             if (computeDocs)
-                folder.setDocumentCount(countDirectDocs(folder.getId()));
+                folder.setDocumentCount(countDirectDocs(folder.getId(), session.getUser()));
             if (computeSubfolders)
                 folder.setSubfolderCount(countDirectSubfolders(folder.getId()));
             if (computePath)
