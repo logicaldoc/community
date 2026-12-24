@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -1599,6 +1600,10 @@ public class HibernateDocumentDAO extends HibernatePersistentObjectDAO<Document>
         permissionColumn.put("LDCUSTOMID", Permission.CUSTOMID);
         permissionColumn.put("LDREVISION", Permission.REVISION);
 
+        // Tells if the document specifies a policy for the user's groups, even one
+        // that grants nothing
+        final AtomicBoolean documentPolicyFound = new AtomicBoolean(false);
+
         queryForResultSet(
                 """
                   select ld_read as LDREAD, ld_write as LDWRITE, ld_security as LDSECURITY, ld_immutable as LDIMMUTABLE,
@@ -1616,6 +1621,7 @@ public class HibernateDocumentDAO extends HibernatePersistentObjectDAO<Document>
                         docId, userId),
                 null, null, rows -> {
                     while (rows.next()) {
+                        documentPolicyFound.set(true);
                         for (Entry<String, Permission> entry : permissionColumn.entrySet()) {
                             String column = entry.getKey();
                             Permission permission = entry.getValue();
@@ -1625,7 +1631,7 @@ public class HibernateDocumentDAO extends HibernatePersistentObjectDAO<Document>
                     }
                 });
 
-        if (permissions.isEmpty()) {
+        if (!documentPolicyFound.get()) {
             // The document does not specify its own permissions so use the
             // folder's ones
             long folderId = queryForLong("select ld_folderid from ld_document where ld_id = %d".formatted(docId));

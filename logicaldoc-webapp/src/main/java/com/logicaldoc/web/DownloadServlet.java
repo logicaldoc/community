@@ -18,6 +18,8 @@ import com.logicaldoc.core.document.Version;
 import com.logicaldoc.core.document.VersionDAO;
 import com.logicaldoc.core.security.Session;
 import com.logicaldoc.core.security.authentication.InvalidSessionException;
+import com.logicaldoc.core.security.authorization.PermissionException;
+import com.logicaldoc.core.security.authorization.UnexistingResourceException;
 import com.logicaldoc.core.store.Store;
 import com.logicaldoc.core.store.StoreResource;
 import com.logicaldoc.util.html.HTMLSanitizer;
@@ -60,6 +62,10 @@ public class DownloadServlet extends HttpServlet {
 						request.getParameter("fileName"));
 			else
 				downloadDocument(request, response, session);
+		} catch (PermissionException | UnexistingResourceException e) {
+			// Same answer in both cases, not to disclose which documents exist
+			log.warn(e.getMessage());
+			sendNotFound(response);
 		} catch (InvalidSessionException | IOException | ServletException | PersistenceException e) {
 			if (e.getClass().getName().contains("ClientAbortException")) {
 				log.debug(e.getMessage(), e);
@@ -70,8 +76,17 @@ public class DownloadServlet extends HttpServlet {
 		}
 	}
 
+	private void sendNotFound(HttpServletResponse response) {
+		try {
+			response.sendError(HttpServletResponse.SC_NOT_FOUND, "Cannot find the document");
+		} catch (IOException e) {
+			log.debug(e.getMessage(), e);
+		}
+	}
+
 	private void downloadDocument(HttpServletRequest request, HttpServletResponse response, Session session)
-			throws IOException, ServletException, PersistenceException {
+			throws IOException, ServletException, PersistenceException, PermissionException,
+			UnexistingResourceException {
 		DocumentDAO docDao = DocumentDAO.get();
 		VersionDAO versDao = VersionDAO.get();
 
@@ -107,11 +122,24 @@ public class DownloadServlet extends HttpServlet {
 		Version version = null;
 		if (versionId != null) {
 			version = versDao.findById(versionId);
-			if (document == null && version != null) {
+			if (version == null)
+				throw new UnexistingResourceException("Cannot find version %d".formatted(versionId));
+			if (document == null) {
 				document = docDao.findDocument(version.getDocId());
 				checkDownloadPermission(session, document);
 			}
+
+			// The version must belong to the requested document (or to the one
+			// referenced by the alias), otherwise it discloses data of another one
+			if (docId != null && version.getDocId() != docId
+					&& version.getDocId() != document.getId())
+				throw new UnexistingResourceException(
+						"Version %d does not belong to document %d".formatted(versionId, docId));
 		}
+
+		// Neither the document ID nor the version ID led to an existing document
+		if (document == null)
+			throw new UnexistingResourceException("Cannot find the document");
 
 		if (version == null && document != null && StringUtils.isNotEmpty(ver))
 			version = versDao.findByVersion(document.getId(), ver);
@@ -199,10 +227,14 @@ public class DownloadServlet extends HttpServlet {
 		return suffix;
 	}
 
-	private void checkDownloadPermission(Session session, Document doc) throws PersistenceException, IOException {
+	private void checkDownloadPermission(Session session, Document doc)
+			throws PersistenceException, PermissionException, UnexistingResourceException {
+		if (doc == null)
+			throw new UnexistingResourceException("Cannot find the document");
+
 		DocumentDAO documentDao = DocumentDAO.get();
 		if (!documentDao.isDownloadAllowed(doc.getId(), session.getUserId()))
-			throw new IOException("You don't have the DOWNLOAD permission");
+			throw new PermissionException("You don't have the DOWNLOAD permission");
 	}
 
 	private void download(HttpServletRequest request, HttpServletResponse response, Session session,
