@@ -650,9 +650,13 @@ select ld_docid
         }
     }
 
-    private void retrieveExtendedAttributesValues(Locale locale, List<String> extendedAttributes,
-            String extendedAttributesSpec, final Map<String, Object> extAttributesValues, Long folderId, Long formId)
-            throws PersistenceException {
+    private void retrieveExtendedAttributesValues(
+            Locale locale,
+            List<String> extendedAttributes,
+            String extendedAttributesSpec,
+            final Map<String, Object> extAttributesValues,
+            Long folderId,
+            Long formId) throws PersistenceException {
         DocumentDAO dao = DocumentDAO.get();
         if (extendedAttributes.isEmpty())
             return;
@@ -660,20 +664,28 @@ select ld_docid
         log.debug("Search for extended attributes {}", extendedAttributesSpec);
 
         StringBuilder query = new StringBuilder("""
-                                                select ld_docid, ld_name, ld_type, ld_stringvalue, ld_intvalue, 
+                                                select ld_docid, ld_name, ld_type, ld_stringvalue, ld_intvalue,
                                                        ld_doublevalue, ld_datevalue, ld_stringvalues
-                                                       from ld_document_ext where ld_docid in (select D.ld_id 
-                                                                                                 from ld_document D 
+                                                       from ld_document_ext where ld_docid in (select D.ld_id
+                                                                                                 from ld_document D
                                                                                                 where D.ld_deleted = 0
                                                 """);
         if (folderId != null)
             query.append(" and D.ld_folderid = %d".formatted(folderId));
         if (formId != null)
             query.append(" and D.ld_formid = %d".formatted(formId));
-        query.append(
-                ") and ld_name in ('%s')".formatted(extendedAttributes.stream().collect(Collectors.joining("','"))));
 
-        dao.query(query.toString(), new ExtendedAttributeRowMapper(extAttributesValues, locale), null);
+        Map<String, Object> params = new HashMap<>();
+        List<String> nameParams = new ArrayList<>();
+        int attrIndex = 0;
+        for (String attributeName : extendedAttributes) {
+            String paramName = "extAttr%d".formatted(attrIndex++);
+            nameParams.add(":%s".formatted(paramName));
+            params.put(paramName, attributeName);
+        }
+        query.append(") and ld_name in (%s)".formatted(String.join(",", nameParams)));
+        
+        dao.query(query.toString(), params, new ExtendedAttributeRowMapper(extAttributesValues, locale), null);
     }
 
     private String getFilename(HttpServletRequest request) {
