@@ -717,10 +717,18 @@ public class DocumentsDataServlet extends AbstractDataServlet {
             query.append(" and D.ld_folderid = %d".formatted(folderId));
         if (formId != null)
             query.append(" and D.ld_formid = %d".formatted(formId));
-        query.append(") and ld_name in (%s)"
-                .formatted(extendedAttributes.stream().map("'%s'"::formatted).collect(Collectors.joining(","))));
 
-        dao.query(query.toString(), new ExtendedAttributeRowMapper(extAttributesValues, locale), null);
+        Map<String, Object> params = new HashMap<>();
+        List<String> nameParams = new ArrayList<>();
+        int attrIndex = 0;
+        for (String attributeName : extendedAttributes) {
+            String paramName = "extAttr%d".formatted(attrIndex++);
+            nameParams.add(":%s".formatted(paramName));
+            params.put(paramName, attributeName);
+        }
+        query.append(") and ld_name in (%s)".formatted(String.join(",", nameParams)));
+        
+        dao.query(query.toString(), params, new ExtendedAttributeRowMapper(extAttributesValues, locale), null);
     }
 
     private String getFilename(HttpServletRequest request) {
