@@ -134,6 +134,7 @@ public class ModelsPanel extends VLayout {
         list.setSelectionType(SelectionStyle.SINGLE);
         list.setFilterOnKeypress(true);
         list.setShowFilterEditor(true);
+        list.setDataSource(new ModelsDS());
         list.setFields(id, name, label, modelType, training, trained, evaluating, evaluated, description);
 
         listing.addMember(infoPanel);
