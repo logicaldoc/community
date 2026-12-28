@@ -127,17 +127,14 @@ public class ModelsPanel extends VLayout {
 
         list = new RefreshableListGrid();
         list.setEmptyMessage(I18N.message("notitemstoshow"));
-        list.setShowAllRecords(true);
-        list.setDataSource(new ModelsDS());
-        list.setAutoFetchData(true);
-        list.setWidth100();
-        list.setHeight100();
-        list.setFields(id, name, label, modelType, training, trained, evaluating, evaluated, description);
-        list.setSelectionType(SelectionStyle.SINGLE);
         list.setShowRecordComponents(true);
         list.setShowRecordComponentsByCell(true);
         list.setCanFreezeFields(true);
+        list.setAutoFetchData(true);
+        list.setSelectionType(SelectionStyle.SINGLE);
         list.setFilterOnKeypress(true);
+        list.setShowFilterEditor(true);
+        list.setFields(id, name, label, modelType, training, trained, evaluating, evaluated, description);
 
         listing.addMember(infoPanel);
         listing.addMember(list);
