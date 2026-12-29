@@ -82,7 +82,8 @@ public class DistributedLockManager<K> extends AbstractLockManager<K> {
     protected long lease = 120_000L;
 
     /**
-     * The interval between automatic renewals of an acquired lock
+     * The interval, in milliseconds, between automatic renewals of an acquired
+     * lock
      */
     protected long renew = 20_000L;
 
@@ -121,6 +122,8 @@ public class DistributedLockManager<K> extends AbstractLockManager<K> {
         lease = getLong("lease", 120_000L);
         renew = getLong("renew", 20_000L);
         retry = getLong("retry", 250L);
+        if (lease <= 0 || renew <= 0 || retry <= 0 || renew >= lease)
+            throw new IllegalArgumentException("Invalid lock timing configuration");
     }
 
     /**
@@ -271,14 +274,15 @@ public class DistributedLockManager<K> extends AbstractLockManager<K> {
             long expires = now + lease;
 
             // First try taking over an expired or released lock
-            try (PreparedStatement stmt = connection.prepareStatement("""
-                                                                      UPDATE %s
-                                                                      SET ld_owner = ?,
-                                                                          ld_expires = ?,
-                                                                          ld_fence = ld_fence + 1
-                                                                      WHERE %s = ?
-                                                                        AND ld_expires <= ?
-                                                                      """.formatted(table, column))) {
+            try (PreparedStatement stmt = connection
+                    .prepareStatement("""
+                                      UPDATE %s
+                                         SET ld_owner = ?,
+                                             ld_expires = ?,
+                                             ld_fence = ld_fence + 1
+                                       WHERE %s = ?
+                                         AND ld_expires <= ?
+                                      """.formatted(validateTableName(table), validateIdentifier(column)))) {
 
                 stmt.setString(1, owner);
                 stmt.setLong(2, expires);
@@ -290,11 +294,12 @@ public class DistributedLockManager<K> extends AbstractLockManager<K> {
             }
 
             // No expired row was updated. Try creating it.
-            try (PreparedStatement stmt = connection.prepareStatement("""
-                                                                      INSERT INTO %s
-                                                                          (%s, ld_owner, ld_expires, ld_fence)
-                                                                      VALUES (?, ?, ?, 1)
-                                                                      """.formatted(table, column))) {
+            try (PreparedStatement stmt = connection
+                    .prepareStatement("""
+                                      INSERT INTO %s
+                                          (%s, ld_owner, ld_expires, ld_fence)
+                                      VALUES (?, ?, ?, 1)
+                                      """.formatted(validateTableName(table), validateIdentifier(column)))) {
 
                 stmt.setObject(1, key);
                 stmt.setString(2, owner);
@@ -314,12 +319,13 @@ public class DistributedLockManager<K> extends AbstractLockManager<K> {
     }
 
     private long readFence(Connection connection, K key, String owner) throws SQLException {
-        try (PreparedStatement stmt = connection.prepareStatement("""
-                                                                  SELECT ld_fence
-                                                                  FROM %s
-                                                                  WHERE %s = ?
-                                                                    AND ld_owner = ?
-                                                                  """.formatted(table, column))) {
+        try (PreparedStatement stmt = connection
+                .prepareStatement("""
+                                  SELECT ld_fence
+                                    FROM %s
+                                   WHERE %s = ?
+                                     AND ld_owner = ?
+                                  """.formatted(validateTableName(table), validateIdentifier(column)))) {
 
             stmt.setObject(1, key);
             stmt.setString(2, owner);
@@ -341,14 +347,15 @@ public class DistributedLockManager<K> extends AbstractLockManager<K> {
             return;
 
         try (Connection connection = openConnection();
-                PreparedStatement stmt = connection.prepareStatement("""
-                                                                     UPDATE %s
-                                                                     SET ld_expires = ?
-                                                                     WHERE %s = ?
-                                                                       AND ld_owner = ?
-                                                                       AND ld_fence = ?
-                                                                       AND ld_expires > ?
-                                                                     """.formatted(table, column))) {
+                PreparedStatement stmt = connection
+                        .prepareStatement("""
+                                          UPDATE %s
+                                             SET ld_expires = ?
+                                           WHERE %s = ?
+                                             AND ld_owner = ?
+                                             AND ld_fence = ?
+                                             AND ld_expires > ?
+                                          """.formatted(validateTableName(table), validateIdentifier(column)))) {
 
             long now = databaseTime(connection);
             stmt.setLong(1, now + lease);
@@ -365,22 +372,23 @@ public class DistributedLockManager<K> extends AbstractLockManager<K> {
             // Fail closed: an uncertain renewal must not be
             // considered proof that ownership remains valid.
             lock.lost = true;
-            log.error("Unable to renew lock %d".formatted(lock.key), e);
+            log.error("Unable to renew lock %s".formatted(lock.key), e);
         }
     }
 
     private void assertValid(HeldLock<K> lock) throws LockException {
         if (lock.lost)
-            throw new LockException("Lock has been lost: %d".formatted(lock.key));
+            throw new LockException("Lock has been lost: %s".formatted(lock.key));
 
         try (Connection connection = openConnection();
-                PreparedStatement stmt = connection.prepareStatement("""
-                                                                     SELECT ld_expires
-                                                                     FROM %s
-                                                                     WHERE ld_docid = ?
-                                                                       AND ld_owner = ?
-                                                                       AND ld_fence = ?
-                                                                     """.formatted(table))) {
+                PreparedStatement stmt = connection
+                        .prepareStatement("""
+                                          SELECT ld_expires
+                                            FROM %s
+                                           WHERE %s = ?
+                                             AND ld_owner = ?
+                                             AND ld_fence = ?
+                                          """.formatted(validateTableName(table), validateIdentifier(column)))) {
 
             stmt.setObject(1, lock.key);
             stmt.setString(2, lock.owner);
@@ -390,28 +398,29 @@ public class DistributedLockManager<K> extends AbstractLockManager<K> {
             try (ResultSet rs = stmt.executeQuery()) {
                 if (!rs.next() || rs.getLong(1) <= now) {
                     lock.lost = true;
-                    throw new LockException("Lock has expired: %d".formatted(lock.key));
+                    throw new LockException("Lock has expired: %s".formatted(lock.key));
                 }
             }
         } catch (SQLException e) {
             lock.lost = true;
-            throw new LockException("Unable to verify lock %d".formatted(lock.key), e);
+            throw new LockException("Unable to verify lock %s".formatted(lock.key), e);
         }
 
         if (lock.lost)
-            throw new LockException("Lock has been lost: %d".formatted(lock.key));
+            throw new LockException("Lock has been lost: %s".formatted(lock.key));
     }
 
     private void release(HeldLock<K> lock) {
         try (Connection connection = openConnection();
-                PreparedStatement stmt = connection.prepareStatement("""
-                                                                     UPDATE %s
-                                                                     SET ld_owner = '',
-                                                                         ld_expires = 0
-                                                                     WHERE %s = ?
-                                                                       AND ld_owner = ?
-                                                                       AND ld_fence = ?
-                                                                     """.formatted(table, column))) {
+                PreparedStatement stmt = connection
+                        .prepareStatement("""
+                                          UPDATE %s
+                                          SET ld_owner = '',
+                                              ld_expires = 0
+                                          WHERE %s = ?
+                                            AND ld_owner = ?
+                                            AND ld_fence = ?
+                                          """.formatted(validateTableName(table), validateIdentifier(column)))) {
 
             stmt.setObject(1, lock.key);
             stmt.setString(2, lock.owner);
@@ -422,7 +431,7 @@ public class DistributedLockManager<K> extends AbstractLockManager<K> {
 
             // Preserve any exception thrown by the protected task.
             // The lease will eventually expire.
-            log.error("Unable to release lock %d".formatted(lock.key), e);
+            log.error("Unable to release lock %s".formatted(lock.key), e);
         }
     }
 
@@ -460,6 +469,32 @@ public class DistributedLockManager<K> extends AbstractLockManager<K> {
 
             return timestamp.getTime();
         }
+    }
+
+    /**
+     * Enforces dynamic identifiers in SQL code(table name, column name)
+     * 
+     * @param identifier name of the identifier
+     * 
+     * @return the same identifier if it is valid
+     */
+    private String validateIdentifier(String identifier) {
+        if (identifier == null || !identifier.matches("[a-zA-Z_][a-zA-Z0-9_]*"))
+            throw new IllegalArgumentException("Invalid SQL identifier: %s".formatted(identifier));
+        return identifier;
+    }
+
+    /**
+     * Enforces dynamic table name in SQL code(it must end in _lock)
+     * 
+     * @param tableName name of the identifier
+     * 
+     * @return the same table name if it is valid
+     */
+    private String validateTableName(String tableName) {
+        if (tableName == null || !tableName.endsWith("_lock"))
+            throw new IllegalArgumentException("Invalid table name: %s".formatted(tableName));
+        return validateIdentifier(tableName);
     }
 
     @PreDestroy
