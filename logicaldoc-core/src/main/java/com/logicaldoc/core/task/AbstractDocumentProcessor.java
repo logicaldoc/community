@@ -51,7 +51,7 @@ public abstract class AbstractDocumentProcessor extends Task {
             int max = getBatchSize();
 
             // Retrieve the actual transactions
-            String currentTransactionIds = lockManager.getAllTransactions().stream().map("'%s'"::formatted)
+            String currentTransactionIds = taskLockManager.getAllTransactions().stream().map("'%s'"::formatted)
                     .collect(Collectors.joining(","));
 
             // Select the IDs of those documents not involved in any transaction

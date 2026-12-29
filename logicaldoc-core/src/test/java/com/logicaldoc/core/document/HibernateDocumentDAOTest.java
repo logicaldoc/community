@@ -32,7 +32,6 @@ import com.logicaldoc.core.AbstractCoreTestCase;
 import com.logicaldoc.core.PersistenceException;
 import com.logicaldoc.core.folder.Folder;
 import com.logicaldoc.core.folder.FolderDAO;
-import com.logicaldoc.core.lock.LockManager;
 import com.logicaldoc.core.metadata.Template;
 import com.logicaldoc.core.metadata.TemplateDAO;
 import com.logicaldoc.core.security.Client;
@@ -42,6 +41,7 @@ import com.logicaldoc.core.security.SessionManager;
 import com.logicaldoc.core.security.Tenant;
 import com.logicaldoc.core.security.user.User;
 import com.logicaldoc.core.security.user.UserDAO;
+import com.logicaldoc.core.task.TaskLockManager;
 import com.logicaldoc.util.encryption.PasswordEncoder;
 import com.logicaldoc.util.io.FileUtil;
 import com.logicaldoc.util.plugin.PluginException;
@@ -61,7 +61,7 @@ public class HibernateDocumentDAOTest extends AbstractCoreTestCase {
 
     private FolderDAO folderDao;
 
-    private LockManager lockManager;
+    private TaskLockManager lockManager;
 
     private TemplateDAO templateDao;
 
@@ -74,7 +74,7 @@ public class HibernateDocumentDAOTest extends AbstractCoreTestCase {
         // it is an HibernateDocumentDAO
         testSubject = DocumentDAO.get();
         folderDao = FolderDAO.get();
-        lockManager = Context.get(LockManager.class);
+        lockManager = Context.get(TaskLockManager.class);
         templateDao = TemplateDAO.get();
     }
 

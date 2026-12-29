@@ -1,154 +1,60 @@
 package com.logicaldoc.core.lock;
 
-import java.util.ArrayList;
-import java.util.Calendar;
-import java.util.Date;
-import java.util.GregorianCalendar;
-import java.util.List;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
-
-import com.logicaldoc.core.PersistenceException;
-import com.logicaldoc.core.generic.Generic;
-import com.logicaldoc.core.generic.GenericDAO;
-import com.logicaldoc.core.security.Tenant;
-import com.logicaldoc.util.config.ContextProperties;
-
-import jakarta.annotation.Resource;
-
 /**
- * Central class to manage locks
+ * Provides reentrant locking for objects.
+ *
+ * <p>
+ * Locks are coordinated through a reentrant lock. Each object is identified by
+ * its key and can be locked independently, allowing concurrent operations on
+ * different objects while serialising operations targeting the same key.
+ * </p>
+ *
+ * <p>
+ * The implementation must support reentrant locking within the same thread,
+ * allowing nested operations on the same object without deadlocking.
+ * </p>
+ * 
+ * <p>
+ * Lock acquisition supports configurable timeouts and retries. Locks are
+ * automatically released when the protected operation completes, including when
+ * an exception occurs.
+ * </p>
+ *
+ * <p>
+ * Implementations must be thread-safe and intended to be used as a singleton
+ * shared by all object-processing components within the application.
+ * </p>
+ *
+ * @see java.util.concurrent.locks.ReentrantLock
+ * 
+ * @param <K> the type of the key that identifies each object
  * 
  * @author Marco Meschieri - LogicalDOC
- * @since 6.5
+ * @since 9.3.2
  */
-@Component("lockManager")
-public class LockManager {
-    private static final String LOCK = "lock";
-
-    protected Logger log = LoggerFactory.getLogger(LockManager.class);
-
-    @Resource(name = "genericDAO")
-    protected GenericDAO genericDao;
-
-    @Resource(name = "config")
-    protected ContextProperties config;
+public interface LockManager<K> extends AutoCloseable {
 
     /**
-     * Gets all the transaction ids associated to the locks
-     * 
-     * @return the lists of transactions
+     * Executes a task while holding an exclusive lock associated with the
+     * specified key.
+     *
+     * The lock is reentrant within the same Java thread. Locks associated with
+     * different keys are independent.
+     *
+     * The lock is automatically released when the task completes, even if an
+     * exception occurs.
+     *
+     * @param <E> the type of checked exception
+     * @param key the resource identifier
+     * @param task the operation to execute
+     *
+     * @throws E if the task throws an exception
+     * @throws LockException if the lock cannot be acquired or ownership is lost
      */
-    public List<String> getAllTransactions() {
-        try {
-            return genericDao.queryForList(
-                    "select ld_string1 from ld_generic where ld_type='lock' and ld_string1 is not null", String.class);
-        } catch (PersistenceException e) {
-            log.error(e.getMessage(), e);
-            return new ArrayList<>();
-        }
+    public <E extends Exception> void execute(K key, ThrowingRunnable<E> task) throws E, LockException;
+
+    @FunctionalInterface
+    public interface ThrowingRunnable<E extends Exception> {
+        void run() throws E;
     }
-
-    /**
-     * Acquire a lock of a given name and for a given transaction.
-     * 
-     * @param lockName Name of the lock
-     * @param transactionId Id of the transaction
-     * 
-     * @return true only if the lock was acquired
-     */
-    public boolean get(String lockName, String transactionId) {
-        GregorianCalendar cal = new GregorianCalendar();
-        cal.add(Calendar.SECOND, config.getInt("lock.wait", 10));
-        Date ldDate = cal.getTime();
-        while (new Date().before(ldDate)) {
-            try {
-                if (getInternal(lockName, transactionId)) {
-                    log.debug("Acquired lock {}", lockName);
-                    return true;
-                } else {
-                    synchronized (this) {
-                        wait(1000);
-                    }
-                }
-            } catch (PersistenceException e) {
-                log.warn(e.getMessage(), e);
-            } catch (InterruptedException ie) {
-                log.warn("Interrupted", ie);
-
-                // Restore interrupted state
-                Thread.currentThread().interrupt();
-            }
-        }
-
-        log.warn("Unable to get lock  {}", lockName);
-        return false;
-    }
-
-    private String getSubType(String lockName) {
-		return  "%s-%s".formatted(lockName, config.getProperty("id"));
-	}
-
-    /**
-     * Releases a previously acquired lock.
-     * 
-     * @param lockName The lock name
-     * @param transactionId The transaction ID
-     * @throws PersistenceException
-     */
-    public void release(String lockName, String transactionId) throws PersistenceException {
-        if (lockName == null || transactionId == null)
-            return;
-
-        Generic lock = genericDao.findByAlternateKey(LOCK, getSubType(lockName), null, Tenant.DEFAULT_ID);
-        if (lock != null && transactionId.equals(lock.getString1())) {
-            lock.setDate1(null);
-            lock.setString1(null);
-
-            try {
-                genericDao.store(lock);
-            } catch (PersistenceException e) {
-                log.warn(e.getMessage(), e);
-            }
-        }
-    }
-
-    protected boolean getInternal(String lockName, String transactionId) throws PersistenceException {
-        Date today = new Date();
-        Generic lock = genericDao.findByAlternateKey(LOCK, getSubType(lockName), null, Tenant.DEFAULT_ID);
-        try {
-            if (lock == null) {
-                log.debug("Lock {} not found", lockName);
-                lock = new Generic(LOCK, getSubType(lockName));
-                lock.setString1(transactionId);
-                lock.setDate1(today);
-            }
-
-            GregorianCalendar cal = new GregorianCalendar();
-            cal.add(Calendar.SECOND, -config.getInt("lock.ttl"));
-            Date ldDate = cal.getTime();
-
-            if (lock.getDate1() == null || lock.getDate1().before(ldDate)) {
-                log.debug("Lock {} expired", lockName);
-                lock.setDate1(today);
-                lock.setString1(transactionId);
-            }
-
-            if (lock.getString1() == null || transactionId.equals(lock.getString1())) {
-                lock.setDate1(today);
-                lock.setString1(transactionId);
-                return true;
-            } else
-                return false;
-        } finally {
-            try {
-                genericDao.store(lock);
-            } catch (PersistenceException e) {
-                log.warn(e.getMessage(), e);
-            }
-        }
-    }
-
 }

@@ -1,6 +1,6 @@
 package com.logicaldoc.core.document.lock;
 
-import com.logicaldoc.core.document.lock.LocalDocumentLockManager.ThrowingRunnable;
+import com.logicaldoc.core.lock.LockManager;
 import com.logicaldoc.util.spring.Context;
 
 /**
@@ -33,39 +33,7 @@ import com.logicaldoc.util.spring.Context;
  * @author Marco Meschieri - LogicalDOC
  * @since 9.3.2
  */
-public interface DocumentLockManager extends AutoCloseable {
-    
-    /**
-     * Executes a task while holding an exclusive lock on the specified
-     * document.
-     *
-     * <p>
-     * If the document is already locked by another thread, the calling thread
-     * waits until the lock becomes available or the configured acquisition
-     * timeout is reached. Operations targeting different documents can execute
-     * concurrently.
-     * </p>
-     *
-     * <p>
-     * The lock is reentrant within the same Java thread, allowing nested calls
-     * for the same document without acquiring another database lock.
-     * </p>
-     *
-     * <p>
-     * The lock is automatically released when the task completes, even if an
-     * exception occurs.
-     * </p>
-     *
-     * @param <E> the type of checked exception thrown by the task
-     * @param docId the identifier of the document to lock
-     * @param task the operation to execute while holding the document lock
-     *
-     * @throws E if the task throws an exception
-     * @throws LockException if the lock cannot be acquired within the
-     *         configured timeout, the waiting thread is interrupted, or lock
-     *         ownership is lost
-     */
-    <E extends Exception> void execute(long docId, ThrowingRunnable<E> task) throws E, LockException;
+public interface DocumentLockManager extends LockManager<Long> {
 
     /**
      * Gets the object available in the application context

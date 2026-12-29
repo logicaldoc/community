@@ -27,7 +27,6 @@ import com.logicaldoc.core.automation.Automation;
 import com.logicaldoc.core.communication.EMail;
 import com.logicaldoc.core.communication.EMailSender;
 import com.logicaldoc.core.communication.Recipient;
-import com.logicaldoc.core.lock.LockManager;
 import com.logicaldoc.core.runtime.Aspect;
 import com.logicaldoc.core.runtime.RunLevel;
 import com.logicaldoc.core.searchengine.IndexException;
@@ -86,8 +85,8 @@ public abstract class Task implements Runnable {
     @Resource(name = "userDAO")
     protected UserDAO userDao = null;
 
-    @Resource(name = "lockManager")
-    protected LockManager lockManager;
+    @Resource(name = "taskLockManager")
+    protected TaskLockManager taskLockManager;
 
     @Resource(name = "systemLoadMonitor")
     protected SystemLoadMonitor systemLoadMonitor;
@@ -161,8 +160,8 @@ public abstract class Task implements Runnable {
     }
 
     private void getLock() {
-        if (lockManager != null)
-            lockManager.get(getName(), transactionId);
+        if (taskLockManager != null)
+            taskLockManager.get(getName(), transactionId);
     }
 
     protected synchronized void setProgress(long progress) {
@@ -226,7 +225,7 @@ public abstract class Task implements Runnable {
             transactionId = UUID.randomUUID().toString();
             if (log.isDebugEnabled())
                 log.debug("Task {} acquiring lock {}", getName(), transactionId);
-            if (isConcurrent() || (lockManager != null && lockManager.get(getName(), transactionId))) {
+            if (isConcurrent() || (taskLockManager != null && taskLockManager.get(getName(), transactionId))) {
                 stopWatch.start();
                 runTask();
                 getScheduling().setLastDuration(stopWatch.getTime(TimeUnit.MILLISECONDS));
@@ -244,8 +243,8 @@ public abstract class Task implements Runnable {
 
             // In any case release the lock
             try {
-                if (lockManager != null)
-                    lockManager.release(getName(), transactionId);
+                if (taskLockManager != null)
+                    taskLockManager.release(getName(), transactionId);
             } catch (Exception t) {
                 log.warn("Task {} could not release the lock {}", getName(), transactionId);
             }

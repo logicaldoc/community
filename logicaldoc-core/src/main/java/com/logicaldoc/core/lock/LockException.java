@@ -1,4 +1,4 @@
-package com.logicaldoc.core.document.lock;
+package com.logicaldoc.core.lock;
 
 /**
  * An error that prevents to acquire a lock.

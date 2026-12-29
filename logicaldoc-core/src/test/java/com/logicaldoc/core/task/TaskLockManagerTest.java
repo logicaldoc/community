@@ -1,4 +1,4 @@
-package com.logicaldoc.core.lock;
+package com.logicaldoc.core.task;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -26,9 +26,9 @@ import com.logicaldoc.util.spring.Context;
  * @author Marco Meschieri - LogicalDOC
  * @since 6.5
  */
-public class LockManagerTest extends AbstractCoreTestCase {
+public class TaskLockManagerTest extends AbstractCoreTestCase {
 
-    private LockManager testSubject;
+    private TaskLockManager testSubject;
 
     private GenericDAO dao;
 
@@ -39,7 +39,7 @@ public class LockManagerTest extends AbstractCoreTestCase {
     public void setUp() throws IOException, SQLException, PluginException {
         super.setUp();
 
-        testSubject = Context.get(LockManager.class);
+        testSubject = Context.get(TaskLockManager.class);
         dao = GenericDAO.get();
         config = Context.get().getConfig();
     }

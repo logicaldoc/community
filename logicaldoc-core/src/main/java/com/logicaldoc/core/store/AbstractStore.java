@@ -130,7 +130,7 @@ public abstract class AbstractStore implements Store {
     /**
      * Checks if the stored resource matches the expected size
      * 
-     * @param docId Identifier of the document
+     * @param key Identifier of the document
      * @param resource The resource, make sure to specify the document's ID
      * @param expectedSize The expected size in bytes
      * 
