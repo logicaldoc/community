@@ -42,7 +42,7 @@ public class TenantQuotaPanel extends HLayout {
 
     private static final String DOCUMENTS_QUOTA = "documentsquota";
 
-    private static final String SESSIONS_QUOTA = "sessionsquota";
+    private static final String CONCURRENT_SESSIONS_QUOTA = "concurrentsessionsquota";
 
     private static final String READONLY_USERS_QUOTA = "readonlyusersquota";
 
@@ -54,7 +54,7 @@ public class TenantQuotaPanel extends HLayout {
 
     private static final String FORMS_QUOTA = "formsquota";
 
-    private static final String REPORTS_QUOTA = "reportsquota";
+    private static final String CUSTOM_REPORTS_QUOTA = "customreportsquota";
 
     private static final String STAMPS_QUOTA = "stampsquota";
 
@@ -179,7 +179,7 @@ public class TenantQuotaPanel extends HLayout {
         StaticTextItem readonlyUsersSystemQuota = ItemFactory.newStaticTextItem("sys" + READONLY_USERS_QUOTA,
                 READONLY_USERS_QUOTA, Util.formatLong(tenant.getReadonlyUsersQuota()));
         readonlyUsersSystemQuota.setVisible(tenant.isSystem());
-        StaticTextItem sessionsSystemQuota = ItemFactory.newStaticTextItem("sys" + SESSIONS_QUOTA, SESSIONS_QUOTA,
+        StaticTextItem sessionsSystemQuota = ItemFactory.newStaticTextItem("sys" + CONCURRENT_SESSIONS_QUOTA, CONCURRENT_SESSIONS_QUOTA,
                 Util.formatLong(tenant.getSessionsQuota()));
         sessionsSystemQuota.setVisible(tenant.isSystem());
         StaticTextItem documentsSystemQuota = ItemFactory.newStaticTextItem("sys" + DOCUMENTS_QUOTA, DOCUMENTS_QUOTA,
@@ -204,7 +204,7 @@ public class TenantQuotaPanel extends HLayout {
         StaticTextItem formsSystemQuota = ItemFactory.newStaticTextItem("sys" + FORMS_QUOTA, FORMS_QUOTA,
                 Util.formatLong(tenant.getFormsQuota()));
         formsSystemQuota.setVisible(tenant.isSystem());
-        StaticTextItem reportsSystemQuota = ItemFactory.newStaticTextItem("sys" + REPORTS_QUOTA, REPORTS_QUOTA,
+        StaticTextItem reportsSystemQuota = ItemFactory.newStaticTextItem("sys" + CUSTOM_REPORTS_QUOTA, CUSTOM_REPORTS_QUOTA,
                 Util.formatLong(tenant.getReportsQuota()));
         reportsSystemQuota.setVisible(tenant.isSystem());
         StaticTextItem stampsSystemQuota = ItemFactory.newStaticTextItem("sys" + STAMPS_QUOTA, STAMPS_QUOTA,
@@ -260,10 +260,10 @@ public class TenantQuotaPanel extends HLayout {
     }
 
     private SpinnerItem[] prepareReportsQuotaItems() {
-        SpinnerItem quota = ItemFactory.newQuotaSpinnerItem(REPORTS_QUOTA, tenant.getReportsQuota(),
+        SpinnerItem quota = ItemFactory.newQuotaSpinnerItem(CUSTOM_REPORTS_QUOTA, tenant.getReportsQuota(),
                 tenant.getReports());
 
-        SpinnerItem threshold = ItemFactory.newQuotaAlertThresholdSpinnerItem(REPORTS_QUOTA + THRESHOLD,
+        SpinnerItem threshold = ItemFactory.newQuotaAlertThresholdSpinnerItem(CUSTOM_REPORTS_QUOTA + THRESHOLD,
                 tenant.getReportsQuotaThreshold());
 
         return new SpinnerItem[] { applyQuotaItemVisibility(quota), applyQuotaItemVisibility(threshold) };
@@ -343,10 +343,10 @@ public class TenantQuotaPanel extends HLayout {
     }
 
     private SpinnerItem[] prepareSessionsQuotaItems() {
-        SpinnerItem quota = ItemFactory.newQuotaSpinnerItem(SESSIONS_QUOTA, tenant.getSessionsQuota(),
+        SpinnerItem quota = ItemFactory.newQuotaSpinnerItem(CONCURRENT_SESSIONS_QUOTA, tenant.getSessionsQuota(),
                 tenant.getSessions());
 
-        SpinnerItem threshold = ItemFactory.newQuotaAlertThresholdSpinnerItem(SESSIONS_QUOTA + THRESHOLD,
+        SpinnerItem threshold = ItemFactory.newQuotaAlertThresholdSpinnerItem(CONCURRENT_SESSIONS_QUOTA + THRESHOLD,
                 tenant.getSessionsQuotaThreshold());
 
         return new SpinnerItem[] { applyQuotaItemVisibility(quota), applyQuotaItemVisibility(threshold) };
@@ -465,15 +465,15 @@ public class TenantQuotaPanel extends HLayout {
     }
 
     private void validateReportsQuota(Map<String, Object> values) {
-        if (values.get(REPORTS_QUOTA) == null)
+        if (values.get(CUSTOM_REPORTS_QUOTA) == null)
             tenant.setReportsQuota(null);
         else
-            tenant.setReportsQuota(Long.parseLong(values.get(REPORTS_QUOTA).toString()));
+            tenant.setReportsQuota(Long.parseLong(values.get(CUSTOM_REPORTS_QUOTA).toString()));
 
-        if (values.get(REPORTS_QUOTA + THRESHOLD) == null)
+        if (values.get(CUSTOM_REPORTS_QUOTA + THRESHOLD) == null)
             tenant.setReportsQuotaThreshold(null);
         else
-            tenant.setReportsQuotaThreshold(Integer.parseInt(values.get(REPORTS_QUOTA + THRESHOLD).toString()));
+            tenant.setReportsQuotaThreshold(Integer.parseInt(values.get(CUSTOM_REPORTS_QUOTA + THRESHOLD).toString()));
     }
 
     private void validateFormsQuota(Map<String, Object> values) {
@@ -513,15 +513,15 @@ public class TenantQuotaPanel extends HLayout {
     }
 
     private void validateSessionsQuota(Map<String, Object> values) {
-        if (values.get(SESSIONS_QUOTA) == null)
+        if (values.get(CONCURRENT_SESSIONS_QUOTA) == null)
             tenant.setSessionsQuota(null);
         else
-            tenant.setSessionsQuota(Long.parseLong(values.get(SESSIONS_QUOTA).toString()));
+            tenant.setSessionsQuota(Long.parseLong(values.get(CONCURRENT_SESSIONS_QUOTA).toString()));
 
-        if (values.get(SESSIONS_QUOTA + THRESHOLD) == null)
+        if (values.get(CONCURRENT_SESSIONS_QUOTA + THRESHOLD) == null)
             tenant.setSessionsQuotaThreshold(null);
         else
-            tenant.setSessionsQuotaThreshold(Integer.parseInt(values.get(SESSIONS_QUOTA + THRESHOLD).toString()));
+            tenant.setSessionsQuotaThreshold(Integer.parseInt(values.get(CONCURRENT_SESSIONS_QUOTA + THRESHOLD).toString()));
     }
 
     private void validateUsersQuota(Map<String, Object> values) {

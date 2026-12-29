@@ -24,7 +24,7 @@ public class UserQuotaPanel extends HLayout {
 
     private static final String DOCUMENTS_QUOTA = "documentsquota";
 
-    private static final String SESSIONS_QUOTA = "sessionsquota";
+    private static final String CONCURRENT_SESSIONS_QUOTA = "concurrentsessionsquota";
 
     private static final String STORAGE_QUOTA = "storagequota";
 
@@ -63,7 +63,7 @@ public class UserQuotaPanel extends HLayout {
         if (!readonly)
             storageQuota.addChangedHandler(changedHandler);
 
-        SpinnerItem sessionsQuota = ItemFactory.newQuotaSpinnerItem(SESSIONS_QUOTA, user.getSessionsQuota(),
+        SpinnerItem sessionsQuota = ItemFactory.newQuotaSpinnerItem(CONCURRENT_SESSIONS_QUOTA, user.getSessionsQuota(),
                 user.getSessions());
         sessionsQuota.setDisabled(readonly);
         if (!readonly)
@@ -114,9 +114,9 @@ public class UserQuotaPanel extends HLayout {
             else
                 user.setPagesQuota(null);
 
-            val = form.getValueAsString(SESSIONS_QUOTA);
+            val = form.getValueAsString(CONCURRENT_SESSIONS_QUOTA);
             if (val != null)
-                user.setSessionsQuota(Long.parseLong(form.getValueAsString(SESSIONS_QUOTA)));
+                user.setSessionsQuota(Long.parseLong(form.getValueAsString(CONCURRENT_SESSIONS_QUOTA)));
             else
                 user.setSessionsQuota(null);
 
