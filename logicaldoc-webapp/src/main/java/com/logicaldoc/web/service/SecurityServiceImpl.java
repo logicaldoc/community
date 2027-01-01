@@ -346,6 +346,13 @@ public class SecurityServiceImpl extends AbstractRemoteService implements Securi
                 requestor = userDao.findById(requestorUserId, true);
 
             /*
+             * Cannot change the password of a user without providing the old
+             * password without a valid session
+             */
+            if (StringUtils.isEmpty(oldPassword) && session == null)
+                throw new PermissionException(String.format("Old password is required"));
+
+            /*
              * A non admin user cannot change the password of other users
              */
             if (requestor.getId() != userId && !MenuDAO.get().isReadAllowed(Menu.ACCESS_CONTROL, requestor.getId()))
