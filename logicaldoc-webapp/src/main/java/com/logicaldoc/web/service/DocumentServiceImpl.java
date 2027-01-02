@@ -2565,37 +2565,38 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
 
 	}
 
-	@Override
-	public void replaceFile(long docId, String fileVersion, String comment) throws ServerException {
-		Session session = validateSession();
+    @Override
+    public void replaceFile(long docId, String fileVersion, String comment) throws ServerException {
+        Session session = validateSession();
 
-		Map<String, File> uploadedFilesMap = getUploadedFiles(session.getSid());
-		File file = uploadedFilesMap.values().iterator().next();
-		if (file == null)
-			return;
+        Map<String, File> uploadedFilesMap = getUploadedFiles(session.getSid());
+        File file = uploadedFilesMap.values().iterator().next();
+        if (file == null)
+            return;
 
-		try {
-			DocumentDAO docDao = DocumentDAO.get();
-			Document doc = docDao.findDocument(docId);
-			if (doc == null)
-				throw new ServerException(UNEXISTING_DOCUMENT);
+        try {
+            DocumentDAO docDao = DocumentDAO.get();
+            Document doc = docDao.findDocument(docId);
+            if (doc == null)
+                throw new ServerException(UNEXISTING_DOCUMENT);
 
-			docDao.isWriteAllowed(docId, session.getUserId());
+            if (doc.getStatus() != DocumentStatus.UNLOCKED)
+                throw new IOException("The document is locked");
+            
+            if (!docDao.isWriteAllowed(docId, session.getUserId()))
+                throw new IOException("You don't have the WRITE permission");
 
-			if (doc.getStatus() != DocumentStatus.UNLOCKED)
-				throw new IOException("The document is locked");
+            DocumentHistory transaction = new DocumentHistory();
+            transaction.setComment(HTMLSanitizer.sanitizeSimpleText(comment));
+            transaction.setSession(session);
 
-			DocumentHistory transaction = new DocumentHistory();
-			transaction.setComment(HTMLSanitizer.sanitizeSimpleText(comment));
-			transaction.setSession(session);
+            DocumentManager.get().replaceFile(doc.getId(), fileVersion, file, transaction);
 
-			DocumentManager.get().replaceFile(doc.getId(), fileVersion, file, transaction);
-
-			UploadServlet.cleanUploads(session.getSid());
-		} catch (PersistenceException | ServerException | IOException e) {
-			throwServerException(session, log, e);
-		}
-	}
+            UploadServlet.cleanUploads(session.getSid());
+        } catch (PersistenceException | ServerException | IOException e) {
+            throwServerException(session, log, e);
+        }
+    }
 
 	@Override
 	public GUIDocument createDocument(GUIDocument document, String content) throws ServerException {
