@@ -2,18 +2,24 @@ package com.logicaldoc.web;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import org.apache.commons.fileupload.FileItem;
-import org.apache.commons.fileupload.disk.DiskFileItemFactory;
+import org.apache.commons.fileupload.FileItemIterator;
+import org.apache.commons.fileupload.FileItemStream;
+import org.apache.commons.fileupload.FileUploadBase;
 import org.apache.commons.fileupload.servlet.ServletFileUpload;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.text.StringEscapeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -48,10 +54,21 @@ public class UploadServlet extends HttpServlet implements SessionListener {
     private static final Logger log = LoggerFactory.getLogger(UploadServlet.class);
 
     /**
-     * Sets the size threshold (in bytes) beyond which files are written
-     * directly to disk.
+     * The service that takes care of cleaning abandoned uploads
      */
-    private static int maxMemSize = 1 * 1024 * 1024;
+    private UploadCleanupService cleanupService;
+
+    @Override
+    public void destroy() {
+        if (cleanupService != null)
+            cleanupService.stop();
+    }
+
+    @Override
+    public void init() throws ServletException {
+        cleanupService = new UploadCleanupService();
+        cleanupService.start();
+    }
 
     /**
      * Constructor of the object.
@@ -83,33 +100,55 @@ public class UploadServlet extends HttpServlet implements SessionListener {
     }
 
     /**
-     * Retrieves the root of the upload folder
+     * Retrieves the root of the upload folder and creates it in case it does
+     * not already exist.
      * 
      * @param sid The current session ID
      * 
      * @return the upload folder
      */
-    protected static File getUploadDir(String sid) {
-        File dir = new File(FileUtil.tempDir(), "upload");
-        dir = new File(dir, sid);
-        dir.mkdirs();
-        dir.mkdir();
+    static protected File getUploadDir(String sid) {
+        File dir = resolveUploadDir(sid);
+        if (!dir.isDirectory() && !dir.mkdirs())
+            throw new IllegalStateException("Cannot create upload directory");
         return dir;
     }
 
     /**
-     * Retrieves the root of the upload folder
+     * Retrieves the root of the upload folder.
+     * 
+     * @param sid The current session ID
+     * 
+     * @return the upload folder
+     */
+    private static File resolveUploadDir(String sid) {
+        return new File(new File(FileUtil.tempDir(), "upload"), sid);
+    }
+
+    /**
+     * Retrieves the root of the upload folder and creates it in case it does
+     * not already exist.
      * 
      * @param httpSession The current session
      * 
      * @return the upload folder
      */
-    private static File getUploadDir(HttpSession httpSession) {
-        File dir = new File(FileUtil.tempDir(), "upload");
-        dir = new File(dir, "http-%s".formatted(httpSession.getId()));
-        dir.mkdirs();
-        dir.mkdir();
+    private static File getUploadDir(HttpSession session) {
+        File dir = resolveUploadDir(session);
+        if (!dir.isDirectory() && !dir.mkdirs())
+            throw new IllegalStateException("Cannot create upload directory");
         return dir;
+    }
+
+    /**
+     * Retrieves the root of the upload folder.
+     * 
+     * @param httpSession The current session
+     * 
+     * @return the upload folder
+     */
+    private static File resolveUploadDir(HttpSession session) {
+        return resolveUploadDir("http-" + session.getId());
     }
 
     /**
@@ -200,17 +239,19 @@ public class UploadServlet extends HttpServlet implements SessionListener {
      */
     public static void cleanUploads(String sid) {
         if (StringUtils.isBlank(sid)) {
-            log.warn("Empty SID, cannot identify the upload folder to clear");
+            log.debug("Empty SID, cannot identify the upload folder to clear");
             return;
         }
 
-        File uploadDir = getUploadDir(sid);
+        File uploadDir = resolveUploadDir(sid);
         if (log.isDebugEnabled())
             log.debug("Clean temporary upload folder {} - {}", uploadDir.getAbsolutePath(),
                     SystemUtil.printStackTrace());
-        FileUtil.delete(uploadDir);
-        Map<String, File> receivedFiles = getUploads(sid);
-        receivedFiles.clear();
+        UploadQuotaManager.withUploadLock(() -> {
+            FileUtil.delete(uploadDir);
+            Map<String, File> receivedFiles = getUploads(sid);
+            receivedFiles.clear();
+        });
     }
 
     /**
@@ -219,12 +260,14 @@ public class UploadServlet extends HttpServlet implements SessionListener {
      * @param httpSession The current session
      */
     public static void cleanUploads(HttpSession httpSession) {
-        File uploadDir = getUploadDir(httpSession);
+        File uploadDir = resolveUploadDir(httpSession);
         if (log.isDebugEnabled())
             log.debug("Clean temporary upload folder {} - {}", uploadDir.getAbsolutePath(),
                     SystemUtil.printStackTrace());
-        FileUtil.delete(uploadDir);
-        getUploads(httpSession).clear();
+        UploadQuotaManager.withUploadLock(() -> {
+            FileUtil.delete(uploadDir);
+            getUploads(httpSession).clear();
+        });
     }
 
     protected static String getSid(HttpServletRequest request) {
@@ -243,7 +286,7 @@ public class UploadServlet extends HttpServlet implements SessionListener {
 
     protected void checkIfAllowedForUpload(String tenant, String fileName) throws ServletException {
         String extension = FileUtil.getExtension(fileName).toLowerCase();
-        String disallow = Context.get().getConfig().getString(tenant + ".upload.disallow");
+        String disallow = Context.get().getConfig().getTenantString(tenant, "upload.disallow");
         if (disallow != null && !disallow.isEmpty()) {
             disallow = disallow.toLowerCase().replace(" ", "");
             List<String> disallowedExtensions = Arrays.asList(disallow.toLowerCase().split(","));
@@ -253,83 +296,133 @@ public class UploadServlet extends HttpServlet implements SessionListener {
     }
 
     @Override
-    protected void doPost(HttpServletRequest request, HttpServletResponse response) {
-
+    protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
         try {
-            File uploadDir = getUploadDir(request);
             String sid = getSid(request);
+
             String tenant = StringUtils.isNotEmpty(sid) && SessionManager.get().get(sid) != null
                     ? SessionManager.get().get(sid).getTenantName()
                     : Tenant.DEFAULT_NAME;
 
-            // Check that we have a file upload request
-            boolean isMultipart = ServletFileUpload.isMultipartContent(request);
-            response.setContentType("text/html");
-            java.io.PrintWriter out = response.getWriter();
-
-            if (!isMultipart) {
-                out.println("<html>");
-                out.println("<head>");
-                out.println("<title>Upload</title>");
-                out.println("</head>");
-                out.println("<body>");
-                out.println("<p>No file uploaded</p>");
-                out.println("</body>");
-                out.println("</html>");
+            if (!ServletFileUpload.isMultipartContent(request)) {
+                response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Multipart request required");
                 return;
             }
 
-            DiskFileItemFactory factory = new DiskFileItemFactory();
+            final long MB = 1024L * 1024L;
 
-            // maximum size that will be stored in memory (in bytes)
-            factory.setSizeThreshold(maxMemSize);
+            long maxFileSizeMB = Context.get().getConfig().getTenantLong(tenant, "upload.maxsize", 10L);
 
-            // Location to save data that is larger than maxMemSize.
-            factory.setRepository(uploadDir);
+            int percentage = Context.get().getConfig().getTenantInt(tenant, "upload.maxrequestpercentage", 110);
 
-            // Create a new file upload handler
-            ServletFileUpload upload = new ServletFileUpload(factory);
+            int maxParts = Context.get().getConfig().getTenantInt(tenant, "upload.maxparts", 10);
+            
+            long maxStorageMB = Context.get().getConfig().getLong("upload.maxstorage", 5120L);
 
-            // maximum file size to be uploaded (in bytes)
-            upload.setFileSizeMax(Context.get().getConfig().getLong(tenant + ".upload.maxsize", 10L) * 1024 * 1024);
+            if (maxFileSizeMB <= 0 || maxStorageMB <= 0 || percentage < 100 || percentage > 1000 || maxParts <= 0) {
+                throw new IllegalArgumentException("Invalid upload configuration");
+            }
 
-            Map<String, File> uploadedFiles = getUploads(request);
+            long maxFileSize = Math.multiplyExact(maxFileSizeMB, MB);
 
-            // Parse the request to get uploaded file items.
-            List<FileItem> fileItems = upload.parseRequest(request);
+            long maxRequestSize = Math.multiplyExact(maxFileSize / 100, percentage)
+                    + Math.multiplyExact(maxFileSize % 100, percentage) / 100;
+
+            long maxStorage = Math.multiplyExact(maxStorageMB, MB);
+
+            StringBuilder result = new StringBuilder();
+
+            UploadQuotaManager.execute(maxStorage, quota -> {
+
+                File uploadDir = getUploadDir(request);
+
+                ServletFileUpload upload = new ServletFileUpload();
+
+                upload.setFileSizeMax(maxFileSize);
+                upload.setSizeMax(maxRequestSize);
+                upload.setFileCountMax(maxParts);
+
+                Map<String, File> uploadedFiles = getUploads(request);
+
+                FileItemIterator iterator = upload.getItemIterator(request);
+
+                List<File> createdFiles = new ArrayList<>();
+
+                Map<String, File> pendingUploads = new HashMap<>();
+
+                int parts = 0;
+
+                try {
+                    while (iterator.hasNext()) {
+                        FileItemStream item = iterator.next();
+                        parts++;
+
+                        if (parts > maxParts)
+                            throw new IOException("Too many multipart items");
+
+                        if (item.isFormField()) {
+                            try (InputStream input = item.openStream()) {
+                                input.transferTo(OutputStream.nullOutputStream());
+                            }
+                            continue;
+                        }
+
+                        String fileName = item.getName();
+                        if (StringUtils.isBlank(fileName))
+                            throw new IOException("Missing uploaded filename");
+
+                        checkIfAllowedForUpload(tenant, fileName);
+
+                        File file = new File(uploadDir,
+                                "%s.%s".formatted(UUID.randomUUID(), FileUtil.getExtension(fileName)));
+
+                        createdFiles.add(file);
+                        try (InputStream input = item.openStream();
+                                OutputStream output = Files.newOutputStream(file.toPath())) {
+                            quota.copy(input, output);
+                        }
+
+                        pendingUploads.put(fileName, file);
+
+                        result.append("Uploaded Filename: %s<br>".formatted(StringEscapeUtils.escapeHtml4(fileName)));
+                    }
+
+                    uploadedFiles.putAll(pendingUploads);
+                } catch (Exception e) {
+                    for (File file : createdFiles)
+                        try {
+                            Files.deleteIfExists(file.toPath());
+                        } catch (IOException cleanupError) {
+                            log.warn("Unable to delete incomplete upload {}", file, cleanupError);
+                            e.addSuppressed(cleanupError);
+                        }
+                    throw e;
+                }
+            });
+
+            response.setContentType("text/html");
+
+            PrintWriter out = response.getWriter();
 
             out.println("<html>");
-            out.println("<head>");
-            out.println("<title>Upload</title>");
-            out.println("</head>");
+            out.println("<head><title>Upload</title></head>");
             out.println("<body>");
-
-            for (FileItem fi : fileItems) {
-                if (!fi.isFormField()) {
-                    String fileName = fi.getName();
-
-                    checkIfAllowedForUpload(tenant, fileName);
-
-                    File file = new File(uploadDir.getAbsolutePath() + "/" + UUID.randomUUID().toString() + "."
-                            + FileUtil.getExtension(fileName));
-                    fi.write(file);
-                    if (uploadedFiles != null)
-                        uploadedFiles.put(fileName, file);
-                    out.println("Uploaded Filename: %s<br>".formatted(fileName));
-                }
-            }
-
+            out.println(result);
             out.println("</body>");
             out.println("</html>");
+        } catch (UploadQuotaManager.UploadQuotaExceededException e) {
+            log.warn("Temporary upload storage quota exceeded");
+            response.sendError(507, "Temporary upload storage quota exceeded");
+        } catch (FileUploadBase.SizeLimitExceededException e) {
+            response.sendError(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE,
+                    "Upload request exceeds maximum allowed size");
+        } catch (FileUploadBase.FileSizeLimitExceededException e) {
+            response.sendError(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE,
+                    "Uploaded file exceeds maximum allowed size");
         } catch (Exception e) {
-            log.error(e.getMessage(), e);
-            try {
-                response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, e.getMessage());
-            } catch (IOException ioe) {
-                // Nothing to do
-            }
+            log.error("Upload failed", e);
+            response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Upload failed");
         }
-
     }
 
     @Override
@@ -339,11 +432,17 @@ public class UploadServlet extends HttpServlet implements SessionListener {
 
     @Override
     public void onSessionClosed(Object sid) {
-        File uploadDir = getUploadDir(sid.toString());
+        File uploadDir = resolveUploadDir(sid.toString());
         try {
             if (log.isDebugEnabled())
                 log.debug("Delete temprary upload folder {} on session {} closed", uploadDir.getAbsolutePath(), sid);
-            FileUtils.forceDelete(uploadDir);
+            UploadQuotaManager.withUploadLock(() -> {
+                try {
+                    FileUtils.forceDelete(uploadDir);
+                } catch (IOException e) {
+                    log.warn("Unable to delete upload directory {}", uploadDir, e);
+                }
+            });
         } catch (Exception e) {
             log.warn("Unable to clean the upload folder {} for SID {}", uploadDir.getAbsolutePath(), sid);
         }

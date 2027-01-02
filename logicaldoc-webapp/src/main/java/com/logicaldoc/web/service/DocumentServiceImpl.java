@@ -1490,16 +1490,15 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
                     .initialize(documentDao.findByIds(guiMail.getDocIds().stream().collect(Collectors.toSet()), null));
 
             // Maintain the downloadable documents only
-            attachedDocs = attachedDocs.stream()
-                    .filter(d -> {
-                        try {
-                            return documentDao.isDownloadAllowed(d.getId(), session.getUserId());
-                        } catch (PersistenceException e) {
-                            log.warn(e.getMessage(), e);
-                            return false;
-                        }
-                    }).toList();
-            
+            attachedDocs = attachedDocs.stream().filter(d -> {
+                try {
+                    return documentDao.isDownloadAllowed(d.getId(), session.getUserId());
+                } catch (PersistenceException e) {
+                    log.warn(e.getMessage(), e);
+                    return false;
+                }
+            }).toList();
+
             /*
              * Subject and email are processed by the scripting engine
              */
@@ -2565,10 +2564,11 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
             if (doc == null)
                 throw new ServerException(UNEXISTING_DOCUMENT);
 
-            docDao.isWriteAllowed(docId, session.getUserId());
-
             if (doc.getStatus() != DocumentStatus.UNLOCKED)
                 throw new IOException("The document is locked");
+
+            if (!docDao.isWriteAllowed(docId, session.getUserId()))
+                throw new IOException("You don't have the WRITE permission");
 
             DocumentHistory transaction = new DocumentHistory();
             transaction.setComment(HTMLSanitizer.sanitizeSimpleText(comment));
