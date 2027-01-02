@@ -2586,10 +2586,11 @@ public class DocumentServiceImpl extends AbstractRemoteService implements Docume
             if (doc == null)
                 throw new ServerException(UNEXISTING_DOCUMENT);
 
-            docDao.isWriteAllowed(docId, session.getUserId());
-
             if (doc.getStatus() != DocumentStatus.UNLOCKED)
                 throw new IOException("The document is locked");
+            
+            if (!docDao.isWriteAllowed(docId, session.getUserId()))
+                throw new IOException("You don't have the WRITE permission");
 
             DocumentHistory transaction = new DocumentHistory();
             transaction.setComment(HTMLSanitizer.sanitizeSimpleText(comment));
